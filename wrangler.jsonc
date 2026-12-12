@@ -1,5 +1,10 @@
 {
-  "name": "civilizat-x3-proxy",
+  // Nom du worker : imposé par Cloudflare Workers Builds d'après le nom du dépôt
+  // GitHub. Doit rester « lil523-evlk-github-io » — c'est le nom du worker déjà
+  // déployé (https://lil523-evlk-github-io.<compte>.workers.dev).
+  "name": "lil523-evlk-github-io",
   "main": "worker.js",
-  "compatibility_date": "2024-12-01"
+  "compatibility_date": "2024-12-01",
+  "workers_dev": true,
+  "preview_urls": false
 }

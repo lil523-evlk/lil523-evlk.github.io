@@ -9,7 +9,7 @@ Le navigateur ne peut pas appeler l'API NVIDIA directement (CORS). Il faut le mi
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/lil523-evlk/lil523-evlk.github.io)
 
 1. **Clique le bouton ci-dessus** (ou ce lien : [déploiement en 1 clic](https://deploy.workers.cloudflare.com/?url=https://github.com/lil523-evlk/lil523-evlk.github.io)) puis connecte-toi à Cloudflare — gratuit, « Continue with GitHub » accepté. Le fichier `wrangler.jsonc` de ce dépôt configure tout automatiquement.
-2. Cloudflare affiche l'URL de ton worker : `https://civilizat-x3-proxy.ton-compte.workers.dev` — copie-la. (Bonus : une fois connecté à Cloudflare, le worker se re-déploiera tout seul à chaque modification de `worker.js` sur la branche main.)
+2. Cloudflare affiche l'URL de ton worker : `https://lil523-evlk-github-io.ton-compte.workers.dev` — copie-la. (Cloudflare impose le nom du worker d'après le nom du dépôt GitHub ; ne modifie pas « name » dans `wrangler.jsonc`, sinon le nom et l'URL changent. Bonus : une fois connecté à Cloudflare, le worker se re-déploie tout seul à chaque push sur la branche main.)
 3. Sur ton site : bouton **Réglages** → colle l'URL du worker dans « URL du serveur IA », colle ta clé `nvapi-...` (générée sur [build.nvidia.com](https://build.nvidia.com)) dans « Clé API », clique **Tester** puis **Enregistrer**.
 
 ### Où mettre la clé NVIDIA ? (au choix)
