@@ -168,7 +168,7 @@
     <label>Modèle</label>
     <input id="chp-modele" type="text" placeholder="nvidia/nemotron-3-ultra-550b-a55b">
     <label>URL du serveur IA — colle simplement l'URL de ton worker Cloudflare</label>
-    <input id="chp-url" type="text" placeholder="https://civilizat-x3-proxy.ton-compte.workers.dev">
+    <input id="chp-url" type="text" placeholder="https://lil523-evlk-github-io.lilvince158.workers.dev" autocomplete="off" spellcheck="false">
     <p class="note">Le navigateur bloque les appels directs vers NVIDIA (CORS). Le plus simple :
     clique sur <b>« Déployer le proxy (1 clic) »</b> ci-dessous (gratuit, connexion GitHub acceptée),
     puis colle ici l'URL du worker affichée par Cloudflare (https://…workers.dev) et ta clé
@@ -228,7 +228,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.appendChild(renderer.domElement);
 
-const controls = new OrbitControls(camera, renderer.domElement);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.target.set(0, 2, 0);
 controls.maxPolarAngle = Math.PI/2 - 0.05;
@@ -430,8 +430,11 @@ function majEtat(){
   const cfg = lireConfig();
   elCle.value = cfg.cle;
   elModele.value = cfg.modele;
-  elUrl.value = cfg.url;
   const pret = cfg.url !== DEFAUT_URL;
+  /* Champ URL volontairement laissé vide tant que rien n'est configuré :
+     pré-remplir avec l'URL NVIDIA directe donnait l'impression que tout était
+     déjà réglé, alors que les appels partaient alors en direct (échec CORS). */
+  elUrl.value = pret ? cfg.url : '';
   elPoint.classList.toggle('ok', pret);
   avert.classList.toggle('cache', pret);
 }
@@ -558,13 +561,18 @@ document.getElementById('btn-effacer').addEventListener('click', () => {
 document.getElementById('btn-tester').addEventListener('click', async () => {
   const res = document.getElementById('resultat-test');
   res.classList.remove('cache');
-  res.style.color = '#9fb2bd';
-  res.textContent = 'Test en cours…';
   const cfg = {
     cle: elCle.value.trim(),
     modele: elModele.value.trim() || DEFAUT_MODELE,
     url: urlChat(elUrl.value.trim() || DEFAUT_URL)
   };
+  if(cfg.url === DEFAUT_URL){
+    res.style.color = '#ff7675';
+    res.textContent = "Le champ « URL du serveur IA » ci-dessus est vide : colle l'URL de ton worker Cloudflare (https://…workers.dev, visible dans ton dashboard Cloudflare), puis reteste.";
+    return;
+  }
+  res.style.color = '#9fb2bd';
+  res.textContent = 'Test en cours…';
   try{
     const reponse = await fetch(cfg.url, {
       method: 'POST',
@@ -579,14 +587,14 @@ document.getElementById('btn-tester').addEventListener('click', async () => {
     const texte = await reponse.text();
     if(reponse.ok){
       res.style.color = '#2ecc71';
-      res.textContent = 'Connexion réussie — l\'IA est opérationnelle.';
+      res.textContent = "Test réussi — l'IA répond ! Dernière étape : clique sur « Enregistrer » ci-dessous, sinon le chat n'utilisera pas cette configuration.";
     }else{
       res.style.color = '#ff7675';
       res.textContent = 'Échec — HTTP ' + reponse.status + ' : ' + texte.slice(0, 140);
     }
   }catch(e){
     res.style.color = '#ff7675';
-    res.textContent = 'Échec — ' + (e.message || '') + '. Le navigateur n\'a pas pu joindre cette URL : déploie d\'abord le proxy Cloudflare (bouton ci-dessus).';
+    res.textContent = 'Échec — ' + (e.message || '') + '. Le navigateur n\'a pas pu joindre cette URL : vérifie que l'URL du worker est exacte (https://…workers.dev).';
   }
 });
 document.getElementById('btn-ia').addEventListener('click', () => {
