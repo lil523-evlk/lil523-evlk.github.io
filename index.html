@@ -100,11 +100,17 @@
   .carte-reglages input:focus{border-color:var(--vert)}
   .note{font-size:11px;color:#8fa0ab;line-height:1.5;margin:12px 0 0;
     background:#141a20;padding:9px;border-left:3px solid var(--vert)}
+  .note.cache{display:none}
+  .note a, .bulle a{color:#ffd479}
   .rang-btns{display:flex;gap:8px;margin-top:14px}
   .rang-btns button{flex:1;padding:10px;font-weight:700;font-size:12px;
     border:2px solid #000;cursor:pointer;border-radius:2px}
   .rang-btns .vert{background:var(--vert);color:#06220f}
   .rang-btns button:not(.vert){background:#3d4852;color:#fff}
+  .rang-btns a{flex:1;padding:10px;font-weight:700;font-size:12px;border:2px solid #000;
+    border-radius:2px;background:#2b3640;color:#ffd479;text-align:center;text-decoration:none;
+    box-sizing:border-box;display:block}
+  .rang-btns a:hover{background:#35424e}
 
   /* Petits boutons CSS en bas pour changer les vêtements */
   #vetements{
@@ -145,7 +151,7 @@
     </div>
     <button id="btn-reglages" class="mini-btn">Réglages</button>
   </div>
-  <div id="avert-cle" class="avert">Configure la clé API dans Réglages pour activer l'IA.</div>
+  <div id="avert-cle" class="avert">IA non configurée : déploie le mini-proxy Cloudflare (bouton dans Réglages), puis colle l'URL du worker + ta clé nvapi-... dans Réglages.</div>
   <div id="messages"></div>
   <div class="saisie">
     <input id="saisie" type="text" placeholder="Écris à ton personnage...">
@@ -161,13 +167,19 @@
     <input id="chp-cle" type="password" placeholder="nvapi-..." autocomplete="off">
     <label>Modèle</label>
     <input id="chp-modele" type="text" placeholder="nvidia/nemotron-3-ultra-550b-a55b">
-    <label>URL du serveur IA</label>
-    <input id="chp-url" type="text" placeholder="https://integrate.api.nvidia.com/v1/chat/completions">
-    <p class="note">Le navigateur bloque les appels directs vers NVIDIA (CORS). Pour que l'IA
-    fonctionne, déploie le petit proxy gratuit fourni dans le fichier worker.js du dépôt GitHub
-    (Cloudflare Workers, 5 minutes), puis colle ici l'URL de ton worker, par ex.
-    https://civilizat-ia.ton-compte.workers.dev — les étapes sont en commentaire dans worker.js.
-    Ta clé reste uniquement dans ce navigateur (localStorage), elle n'est jamais publiée sur GitHub.</p>
+    <label>URL du serveur IA — colle simplement l'URL de ton worker Cloudflare</label>
+    <input id="chp-url" type="text" placeholder="https://civilizat-x3-proxy.ton-compte.workers.dev">
+    <p class="note">Le navigateur bloque les appels directs vers NVIDIA (CORS). Le plus simple :
+    clique sur <b>« Déployer le proxy (1 clic) »</b> ci-dessous (gratuit, connexion GitHub acceptée),
+    puis colle ici l'URL du worker affichée par Cloudflare (https://…workers.dev) et ta clé
+    <b>nvapi-...</b> (générée sur <a href="https://build.nvidia.com" target="_blank" rel="noopener">build.nvidia.com</a>).
+    Ta clé reste uniquement dans ce navigateur (localStorage) — ne la publie jamais sur GitHub.
+    Alternative plus sécurisée : définis le secret <b>NVIDIA_KEY</b> dans Cloudflare et laisse la clé vide ici.</p>
+    <div class="rang-btns">
+      <a id="btn-deployer" href="https://deploy.workers.cloudflare.com/?url=https://github.com/lil523-evlk/lil523-evlk.github.io" target="_blank" rel="noopener">Déployer le proxy (1 clic)</a>
+      <button id="btn-tester">Tester</button>
+    </div>
+    <p id="resultat-test" class="note cache"></p>
     <div class="rang-btns">
       <button id="btn-enregistrer" class="vert">Enregistrer</button>
       <button id="btn-effacer">Effacer</button>
@@ -384,6 +396,15 @@ const SYSTEME_IA = "Tu es Civilizat-X3, une IA qui vit dans le corps du personna
 
 const DEFAUT_URL = 'https://integrate.api.nvidia.com/v1/chat/completions';
 const DEFAUT_MODELE = 'nvidia/nemotron-3-ultra-550b-a55b';
+const LIEN_DEPLOY = 'https://deploy.workers.cloudflare.com/?url=https://github.com/lil523-evlk/lil523-evlk.github.io';
+
+/* Accepte l'URL du worker nue (https://…workers.dev), complète, ou avec des / à la fin */
+function urlChat(u){
+  u = (u || '').trim().replace(/\/+$/, '');
+  if(!u || u === DEFAUT_URL.replace(/\/+$/, '')) return DEFAUT_URL;
+  if(!/\/chat\/completions$/.test(u)) u += '/v1/chat/completions';
+  return u;
+}
 
 const elCle = document.getElementById('chp-cle');
 const elModele = document.getElementById('chp-modele');
@@ -410,7 +431,7 @@ function majEtat(){
   elCle.value = cfg.cle;
   elModele.value = cfg.modele;
   elUrl.value = cfg.url;
-  const pret = cfg.cle !== '' || cfg.url !== DEFAUT_URL;
+  const pret = cfg.url !== DEFAUT_URL;
   elPoint.classList.toggle('ok', pret);
   avert.classList.toggle('cache', pret);
 }
@@ -422,6 +443,17 @@ function ajouterBulle(texte, type){
   zoneMessages.scrollTop = zoneMessages.scrollHeight;
   return div;
 }
+function ajouterNotice(titre, aideHtml){
+  const div = document.createElement('div');
+  div.className = 'bulle bulle-err';
+  const l1 = document.createElement('div');
+  l1.textContent = titre;
+  const l2 = document.createElement('div');
+  l2.innerHTML = aideHtml; /* texte fixe écrit par le site, jamais du contenu utilisateur */
+  div.appendChild(l1); div.appendChild(l2);
+  zoneMessages.appendChild(div);
+  zoneMessages.scrollTop = zoneMessages.scrollHeight;
+}
 function messageIA(texte){
   conversation.push({ role: 'assistant', content: texte });
   ajouterBulle(texte, 'ia');
@@ -429,7 +461,7 @@ function messageIA(texte){
 function accueil(){
   const cfg = lireConfig();
   messageIA(cfg.cle === '' && cfg.url === DEFAUT_URL
-    ? "Bienvenue ! Je suis l'IA qui habite ce personnage. Pour me donner vie, ouvre Réglages : tout y est expliqué pour me brancher sur NVIDIA Nemotron."
+    ? "Bienvenue ! Je suis l'IA qui habite ce personnage. Pour me donner vie : ouvre Réglages, clique « Déployer le proxy (1 clic) », puis colle l'URL du worker et ta clé nvapi-... — tout est expliqué là-bas."
     : "Salut ! Je suis Civilizat-X3, l'IA qui habite ce personnage. Pose-moi tes questions !");
 }
 
@@ -450,13 +482,17 @@ async function envoyer(){
   /* On garde la mémoire légère : système + les 16 derniers messages */
   if(conversation.length > 20) conversation = [conversation[0], ...conversation.slice(-16)];
 
+  let aidePrete = '';
   try{
-    const reponse = await fetch(cfg.url, {
+    const minuteur = new AbortController();
+    const sablier = setTimeout(() => minuteur.abort(), 45000);
+    const reponse = await fetch(urlChat(cfg.url), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         ...(cfg.cle ? { 'Authorization': 'Bearer ' + cfg.cle } : {})
       },
+      signal: minuteur.signal,
       body: JSON.stringify({
         model: cfg.modele,
         messages: conversation,
@@ -466,9 +502,12 @@ async function envoyer(){
         chat_template_kwargs: { enable_thinking: false }
       })
     });
+    clearTimeout(sablier);
     if(!reponse.ok){
       const extrait = await reponse.text().catch(() => '');
-      throw new Error('Erreur ' + reponse.status + (extrait ? ' : ' + extrait.slice(0, 200) : ''));
+      if(reponse.status === 401 || reponse.status === 403) aidePrete = "Clé NVIDIA manquante ou refusée : vérifie ta clé nvapi-... dans Réglages (générée sur build.nvidia.com), ou définis le secret NVIDIA_KEY côté Cloudflare.";
+      else if(reponse.status === 404) aidePrete = "Réponse « 404 introuvable » : l'URL du serveur IA dans Réglages est sûrement incorrecte.";
+      throw new Error('Erreur ' + reponse.status + (extrait ? ' : ' + extrait.slice(0, 160) : ''));
     }
     const donnees = await reponse.json();
     const msg = (donnees.choices && donnees.choices[0] && donnees.choices[0].message
@@ -481,11 +520,14 @@ async function envoyer(){
     setTimeout(() => { if(modeIA === 'parle') modeIA = 'neutre'; }, 4000);
   }catch(erreur){
     indicateur.remove();
-    let aide = 'Vérifie ta connexion et les Réglages.';
-    if(cfg.url === DEFAUT_URL){
-      aide = "Le navigateur bloque les appels directs vers NVIDIA (CORS). Déploie le petit proxy Cloudflare fourni dans le fichier worker.js du dépôt GitHub, puis colle l'URL du worker dans Réglages.";
+    let aide;
+    if(aidePrete) aide = aidePrete;
+    else if(erreur && erreur.name === 'AbortError') aide = "Le serveur IA n'a pas répondu en 45 secondes. Réessaie.";
+    else if(cfg.url === DEFAUT_URL){
+      aide = "Le navigateur bloque les appels directs vers NVIDIA (CORS).<br><b>Solution en 1 clic :</b> <a href=\"" + LIEN_DEPLOY + "\" target=\"_blank\" rel=\"noopener\">Déployer le proxy sur Cloudflare</a> (gratuit), puis colle l'URL du worker (https://…workers.dev) et ta clé nvapi-... dans Réglages.";
     }
-    ajouterBulle("Je n'ai pas pu répondre. " + (erreur.message || '') + "\n" + aide, 'err');
+    else aide = "Le navigateur n'a pas pu joindre ton serveur IA. Vérifie l'URL du worker dans Réglages.<br>Pas encore déployé ? <a href=\"" + LIEN_DEPLOY + "\" target=\"_blank\" rel=\"noopener\">Déployer le proxy sur Cloudflare</a>.";
+    ajouterNotice("Je n'ai pas pu répondre : " + (erreur.message || 'erreur réseau'), aide);
     modeIA = 'neutre';
   }finally{
     enCours = false;
@@ -500,7 +542,7 @@ document.getElementById('btn-fermer-reglages').addEventListener('click', () => m
 document.getElementById('btn-enregistrer').addEventListener('click', () => {
   const cle = elCle.value.trim();
   const modele = elModele.value.trim() || DEFAUT_MODELE;
-  const url = elUrl.value.trim() || DEFAUT_URL;
+  const url = urlChat(elUrl.value.trim() || DEFAUT_URL);
   if(cle) localStorage.setItem('cx3-cle', cle); else localStorage.removeItem('cx3-cle');
   if(modele !== DEFAUT_MODELE) localStorage.setItem('cx3-modele', modele); else localStorage.removeItem('cx3-modele');
   if(url !== DEFAUT_URL) localStorage.setItem('cx3-url', url); else localStorage.removeItem('cx3-url');
@@ -512,6 +554,40 @@ document.getElementById('btn-effacer').addEventListener('click', () => {
   localStorage.removeItem('cx3-modele');
   localStorage.removeItem('cx3-url');
   majEtat();
+});
+document.getElementById('btn-tester').addEventListener('click', async () => {
+  const res = document.getElementById('resultat-test');
+  res.classList.remove('cache');
+  res.style.color = '#9fb2bd';
+  res.textContent = 'Test en cours…';
+  const cfg = {
+    cle: elCle.value.trim(),
+    modele: elModele.value.trim() || DEFAUT_MODELE,
+    url: urlChat(elUrl.value.trim() || DEFAUT_URL)
+  };
+  try{
+    const reponse = await fetch(cfg.url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(cfg.cle ? { 'Authorization': 'Bearer ' + cfg.cle } : {}) },
+      body: JSON.stringify({
+        model: cfg.modele,
+        messages: [{ role: 'user', content: 'ping' }],
+        max_tokens: 8,
+        chat_template_kwargs: { enable_thinking: false }
+      })
+    });
+    const texte = await reponse.text();
+    if(reponse.ok){
+      res.style.color = '#2ecc71';
+      res.textContent = 'Connexion réussie — l\'IA est opérationnelle.';
+    }else{
+      res.style.color = '#ff7675';
+      res.textContent = 'Échec — HTTP ' + reponse.status + ' : ' + texte.slice(0, 140);
+    }
+  }catch(e){
+    res.style.color = '#ff7675';
+    res.textContent = 'Échec — ' + (e.message || '') + '. Le navigateur n\'a pas pu joindre cette URL : déploie d\'abord le proxy Cloudflare (bouton ci-dessus).';
+  }
 });
 document.getElementById('btn-ia').addEventListener('click', () => {
   document.getElementById('ia').classList.toggle('masque');

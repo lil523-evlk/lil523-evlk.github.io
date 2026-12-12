@@ -1,31 +1,39 @@
-# Civilizat-X3
+# Civilizat-X3 — site vitrine 3D + IA
 
-Site vitrine de lil523-evlk : un personnage Minecraft 3D (Three.js) qui héberge une IA (NVIDIA Nemotron 3 Ultra), derrière une porte protégée par mot de passe.
+Site : https://lil523-evlk.github.io — un personnage Minecraft 3D interactif hébergé sur GitHub Pages, avec une IA (NVIDIA Nemotron 3 Ultra) qui vit dans son corps.
 
-**Adresse :** https://lil523-evlk.github.io/
+## Activer l'IA (2 minutes, gratuit)
 
-## Contenu du dépôt
+Le navigateur ne peut pas appeler l'API NVIDIA directement (CORS). Il faut le mini-proxy fourni dans ce dépôt (`worker.js`).
 
-- `index.html` — le site complet : porte par mot de passe, personnage 3D personnalisable, panneau de discussion IA
-- `worker.js` — petit proxy Cloudflare Workers à déployer une fois pour que l'IA fonctionne (le navigateur bloque les appels directs vers NVIDIA)
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/lil523-evlk/lil523-evlk.github.io)
 
-## Activer l'IA (une seule fois, ~5 minutes)
+1. **Clique le bouton ci-dessus** (ou ce lien : [déploiement en 1 clic](https://deploy.workers.cloudflare.com/?url=https://github.com/lil523-evlk/lil523-evlk.github.io)) puis connecte-toi à Cloudflare — gratuit, « Continue with GitHub » accepté. Le fichier `wrangler.jsonc` de ce dépôt configure tout automatiquement.
+2. Cloudflare affiche l'URL de ton worker : `https://civilizat-x3-proxy.ton-compte.workers.dev` — copie-la. (Bonus : une fois connecté à Cloudflare, le worker se re-déploiera tout seul à chaque modification de `worker.js` sur la branche main.)
+3. Sur ton site : bouton **Réglages** → colle l'URL du worker dans « URL du serveur IA », colle ta clé `nvapi-...` (générée sur [build.nvidia.com](https://build.nvidia.com)) dans « Clé API », clique **Tester** puis **Enregistrer**.
 
-1. Génère une clé API gratuite sur https://build.nvidia.com (modèle Nemotron 3 Ultra)
-2. Déploie `worker.js` sur Cloudflare Workers (gratuit) — les étapes détaillées sont en commentaire au début du fichier
-3. Sur le site : panneau IA > Réglages > colle l'URL du worker dans « URL du serveur IA » > Enregistrer
-   (tu peux aussi coller ta clé nvapi-... dans Réglages : elle restera uniquement dans ton navigateur, jamais sur GitHub)
+### Où mettre la clé NVIDIA ? (au choix)
+
+- **Simple** : dans les Réglages du site — elle reste dans le localStorage de ton navigateur, jamais sur GitHub.
+- **Plus sécurisé** : dashboard Cloudflare → ton worker → Settings → Variables and Secrets → Add (type *Secret*, nom `NVIDIA_KEY`, valeur `nvapi-...`). Dans ce cas, laisse la clé vide dans Réglages.
+
+### Pas envie du bouton ? Méthode manuelle
+
+dash.cloudflare.com → **Workers & Pages** → **Create application** → **Create Worker** → *Edit code* → colle tout le contenu de `worker.js` → **Deploy**, puis reprends à l'étape 3 ci-dessus.
+
+Astuce : ouvrir l'URL du worker dans un onglet doit afficher `{"proxy":"ok",...}` — preuve que l'URL est la bonne.
 
 ## Changer le mot de passe
 
-Le mot de passe est vérifié par son empreinte SHA-256 (constante `HASH_MDP` dans `index.html`). Pour le changer :
+Le mot de passe n'est pas stocké en clair : `index.html` ne contient que son empreinte SHA-256 (`HASH_MDP`). Pour le changer :
 
+```bash
+echo -n "ton-nouveau-mot-de-passe" | sha256sum
 ```
-echo -n "nouveau-mot-de-passe" | sha256sum
-```
 
-puis remplace la valeur de `HASH_MDP` par le résultat.
+puis remplace la valeur de `HASH_MDP` dans `index.html`.
 
-## Remarque
+## Sécurité
 
-Sur un site statique, une porte par mot de passe est purement décorative (n'importe qui peut lire le code source). Elle décourage simplement les visiteurs curieux : ne mets aucune donnée sensible derrière.
+- **Ne mets jamais ta clé `nvapi-...` dans ce dépôt** (il est public) — ni dans un commit, ni dans un fichier, ni dans un message.
+- Le mot de passe de la porte est un filtre décoratif : le code d'une page web est toujours visible dans le navigateur (normal pour un site statique). Il écarte les curieux, pas les experts.
