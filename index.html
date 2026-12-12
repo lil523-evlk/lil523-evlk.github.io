@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Personnage Minecraft</title>
+<style>
+  /* ===== COULEURS CSS - c'est ici que tu changes la texture ===== */
+  :root{
+    --peau: #f2d5a0;      /* blanchâtre un peu jaune */
+    --cheveu: #3b2314;    /* marron foncé */
+    --cheveu-clair: #5a3a22;
+    --tshirt: #1e90ff;    /* bleu */
+    --tshirt-fonce: #1670cc;
+    --pantalon: #2d3436;  /* gris foncé */
+    --chaussure: #111111;
+    --oeil: #111111;
+    --bouche: #8d5a2b;
+  }
+
+  body{margin:0;overflow:hidden;background:#87ceeb;font-family:sans-serif}
+  canvas{display:block}
+
+  /* Petits boutons CSS en bas pour changer les vêtements */
+  #vetements{
+    position:fixed;bottom:12px;left:50%;transform:translateX(-50%);
+    display:flex;gap:8px;background:rgba(255,255,255,0.95);
+    padding:10px 12px;border-radius:14px;box-shadow:0 5px 20px rgba(0,0,0,0.3);
+    align-items:center;font-size:13px;
+  }
+  #vetements label{display:flex;align-items:center;gap:5px}
+  #vetements input{width:32px;height:32px;border:0;padding:0;background:none;cursor:pointer}
+  #vetements button{padding:8px 10px;border:0;border-radius:8px;background:#111;color:white;cursor:pointer}
+</style>
+</head>
+<body>
+
+<div id="vetements">
+  <label>Peau <input type="color" id="c-peau" value="#f2d5a0"></label>
+  <label>Cheveux <input type="color" id="c-cheveu" value="#3b2314"></label>
+  <label>T-shirt <input type="color" id="c-tshirt" value="#1e90ff"></label>
+  <label>Pantalon <input type="color" id="c-pantalon" value="#2d3436"></label>
+  <button id="btn-tourner">Tourner</button>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);
+scene.fog = new THREE.Fog(0x87ceeb, 40, 90);
+
+const camera = new THREE.PerspectiveCamera(50, innerWidth/innerHeight, 0.1, 200);
+camera.position.set(6, 5, 9);
+
+const renderer = new THREE.WebGLRenderer({ antialias:true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.target.set(0, 2, 0);
+controls.maxPolarAngle = Math.PI/2 - 0.05;
+
+scene.add(new THREE.AmbientLight(0xffffff, 0.8));
+const soleil = new THREE.DirectionalLight(0xffffff, 1.4);
+soleil.position.set(8, 15, 8);
+soleil.castShadow = true;
+soleil.shadow.mapSize.set(2048, 2048);
+scene.add(soleil);
+
+// ===== PODIUM ROND =====
+const podium = new THREE.Mesh(
+  new THREE.CylinderGeometry(3.2, 3.5, 0.6, 48),
+  new THREE.MeshStandardMaterial({ color: 0xdfe6e9, roughness: 0.4 })
+);
+podium.position.y = 0.3;
+podium.receiveShadow = true;
+scene.add(podium);
+
+const podiumHaut = new THREE.Mesh(
+  new THREE.CylinderGeometry(2.8, 2.8, 0.15, 48),
+  new THREE.MeshStandardMaterial({ color: 0xfdcb6e, metalness: 0.5, roughness: 0.3 })
+);
+podiumHaut.position.y = 0.65;
+podiumHaut.receiveShadow = true;
+scene.add(podiumHaut);
+
+// ===== PERSONNAGE MINECRAFT =====
+// On lit les couleurs CSS définies dans :root
+function cssVar(nom){
+  return getComputedStyle(document.documentElement).getPropertyValue(nom).trim();
+}
+
+const personnage = new THREE.Group();
+personnage.position.y = 0.72;
+scene.add(personnage);
+
+function boite(w, h, d, couleur, x, y, z, parent = personnage){
+  const m = new THREE.Mesh(
+    new THREE.BoxGeometry(w, h, d),
+    new THREE.MeshStandardMaterial({ color: new THREE.Color(couleur), roughness: 0.85 })
+  );
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  parent.add(m);
+  return m;
+}
+
+let tete, corps, brasG, brasD, jambeG, jambeD, cheveuxMat;
+let matPeau, matTshirt, matPantalon, matCheveu, matChaussure;
+
+function construirePersonnage(){
+  // On vide le personnage si on reconstruit
+  while(personnage.children.length) personnage.remove(personnage.children[0]);
+
+  matPeau = new THREE.MeshStandardMaterial({ color: cssVar('--peau') });
+  matCheveu = new THREE.MeshStandardMaterial({ color: cssVar('--cheveu') });
+  matTshirt = new THREE.MeshStandardMaterial({ color: cssVar('--tshirt') });
+  matPantalon = new THREE.MeshStandardMaterial({ color: cssVar('--pantalon') });
+  matChaussure = new THREE.MeshStandardMaterial({ color: cssVar('--chaussure') });
+
+  // JAMBES : 0.5 x 1.5 x 0.5
+  jambeG = boite(0.5, 1.5, 0.5, cssVar('--pantalon'), -0.3, 0.75, 0);
+  jambeD = boite(0.5, 1.5, 0.5, cssVar('--pantalon'), 0.3, 0.75, 0);
+  // Chaussures
+  boite(0.52, 0.25, 0.65, cssVar('--chaussure'), -0.3, 0.12, 0.05);
+  boite(0.52, 0.25, 0.65, cssVar('--chaussure'), 0.3, 0.12, 0.05);
+
+  // CORPS / T-SHIRT : 1 x 1.5 x 0.5
+  corps = boite(1, 1.5, 0.5, cssVar('--tshirt'), 0, 2.25, 0);
+  // Poche / détail t-shirt en plus foncé
+  boite(0.3, 0.3, 0.02, cssVar('--tshirt-fonce'), -0.2, 2.4, 0.26);
+
+  // BRAS : 0.4 x 1.5 x 0.4, avec manches t-shirt + mains peau
+  brasG = new THREE.Group(); brasG.position.set(-0.7, 3, 0); personnage.add(brasG);
+  const mancheG = boite(0.4, 0.5, 0.4, cssVar('--tshirt'), 0, -0.25, 0, brasG);
+  const brasGPeau = boite(0.38, 1, 0.38, cssVar('--peau'), 0, -1, 0, brasG);
+
+  brasD = new THREE.Group(); brasD.position.set(0.7, 3, 0); personnage.add(brasD);
+  boite(0.4, 0.5, 0.4, cssVar('--tshirt'), 0, -0.25, 0, brasD);
+  boite(0.38, 1, 0.38, cssVar('--peau'), 0, -1, 0, brasD);
+
+  // TETE : 1 x 1 x 1, peau
+  const groupeTete = new THREE.Group();
+  groupeTete.position.set(0, 3.5, 0);
+  personnage.add(groupeTete);
+  tete = groupeTete;
+
+  boite(1, 1, 1, cssVar('--peau'), 0, 0.5, 0, groupeTete);
+
+  // CHEVEUX : dessus + arrière + côtés, comme Minecraft
+  boite(1.06, 0.35, 1.06, cssVar('--cheveu'), 0, 0.85, 0, groupeTete); // dessus
+  boite(1.06, 0.6, 0.15, cssVar('--cheveu'), 0, 0.65, -0.5, groupeTete); // arrière
+  boite(0.15, 0.6, 1, cssVar('--cheveu'), -0.5, 0.65, 0, groupeTete); // gauche
+  boite(0.15, 0.6, 1, cssVar('--cheveu'), 0.5, 0.65, 0, groupeTete); // droite
+  boite(1.06, 0.2, 0.15, cssVar('--cheveu-clair'), 0, 0.95, 0.5, groupeTete); // frange
+
+  // VISAGE
+  // Yeux
+  boite(0.18, 0.22, 0.02, cssVar('--oeil'), -0.22, 0.55, 0.51, groupeTete);
+  boite(0.18, 0.22, 0.02, cssVar('--oeil'), 0.22, 0.55, 0.51, groupeTete);
+  // Blanc des yeux
+  boite(0.22, 0.26, 0.01, '#ffffff', -0.22, 0.55, 0.50, groupeTete);
+  boite(0.22, 0.26, 0.01, '#ffffff', 0.22, 0.55, 0.50, groupeTete);
+  // On remet les pupilles devant
+  boite(0.12, 0.18, 0.02, cssVar('--oeil'), -0.22, 0.55, 0.52, groupeTete);
+  boite(0.12, 0.18, 0.02, cssVar('--oeil'), 0.22, 0.55, 0.52, groupeTete);
+  // Nez
+  boite(0.12, 0.15, 0.05, '#e8b88a', 0, 0.35, 0.52, groupeTete);
+  // Bouche
+  boite(0.35, 0.08, 0.02, cssVar('--bouche'), 0, 0.15, 0.51, groupeTete);
+}
+
+construirePersonnage();
+
+// ===== CHANGEMENT DE COULEURS VIA CSS =====
+function majCouleur(varCss, valeur){
+  document.documentElement.style.setProperty(varCss, valeur);
+  construirePersonnage();
+}
+document.getElementById('c-peau').addEventListener('input', e => majCouleur('--peau', e.target.value));
+document.getElementById('c-cheveu').addEventListener('input', e => majCouleur('--cheveu', e.target.value));
+document.getElementById('c-tshirt').addEventListener('input', e => majCouleur('--tshirt', e.target.value));
+document.getElementById('c-pantalon').addEventListener('input', e => majCouleur('--pantalon', e.target.value));
+
+// ===== ANIMATION =====
+let enTrainDeTourner = false;
+let angleTour = 0;
+document.getElementById('btn-tourner').addEventListener('click', () => {
+  enTrainDeTourner = !enTrainDeTourner;
+});
+
+const horloge = new THREE.Clock();
+function animate(){
+  requestAnimationFrame(animate);
+  const t = horloge.getElapsedTime();
+
+  // Petite respiration / idle Minecraft
+  personnage.position.y = 0.72 + Math.sin(t * 2) * 0.03;
+  if(tete) tete.rotation.y = Math.sin(t * 0.5) * 0.2;
+  if(brasG) brasG.rotation.x = Math.sin(t * 2) * 0.08;
+  if(brasD) brasD.rotation.x = -Math.sin(t * 2) * 0.08;
+
+  // Rotation du podium + personnage si bouton activé
+  if(enTrainDeTourner){
+    angleTour += 0.02;
+    personnage.rotation.y = angleTour;
+    podium.rotation.y = angleTour;
+    podiumHaut.rotation.y = angleTour;
+  }
+
+  controls.update();
+  renderer.render(scene, camera);
+}
+animate();
+
+addEventListener('resize', ()=>{
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+</html>
