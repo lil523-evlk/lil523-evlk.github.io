@@ -1,1 +1,723 @@
-PLACEHOLDER_INDEX
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Civilizat-X3</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='2' width='28' height='28' fill='%232ecc71' stroke='%23111' stroke-width='4'/%3E%3Crect x='9' y='12' width='5' height='6' fill='%23111'/%3E%3Crect x='18' y='12' width='5' height='6' fill='%23111'/%3E%3Crect x='12' y='22' width='8' height='4' fill='%23111'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --vert: #2ecc71;
+    --rouge: #ff7675;
+    --fonce: #1f2933;
+    --bord: #3d4852;
+    --texte: #dfe6e9;
+    --gris: #9fb2bd;
+  }
+
+  body{margin:0;overflow:hidden;background:#87ceeb;font-family:sans-serif}
+  canvas{display:block}
+  .cache{display:none !important}
+
+  /* ===== PORTE D'AUTHENTIFICATION ===== */
+  #porte{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;
+    background:#14181d;transition:opacity .5s}
+  #porte.ouverte{opacity:0;pointer-events:none}
+  .carte{width:min(360px,86vw);background:#1f2933;border:4px solid #000;
+    box-shadow:0 0 0 3px #3d4852 inset, 0 15px 40px rgba(0,0,0,0.6);
+    padding:28px 24px;text-align:center;border-radius:4px}
+  .logo{font-family:monospace;font-size:22px;font-weight:800;letter-spacing:3px;
+    color:var(--vert);text-shadow:2px 2px 0 #000;margin-bottom:6px}
+  .carte .sous{color:#9fb2bd;font-size:13px;margin:0 0 18px}
+  #mdp{width:100%;box-sizing:border-box;padding:12px;background:#111;border:0;
+    box-shadow:inset 0 0 0 2px #3d4852;color:#fff;font-size:15px;text-align:center;
+    border-radius:2px;outline:none}
+  #mdp:focus{box-shadow:inset 0 0 0 2px var(--vert)}
+  #btn-entrer{margin-top:14px;width:100%;padding:12px;font-size:15px;font-weight:800;
+    letter-spacing:2px;background:var(--vert);color:#06220f;border:3px solid #000;
+    box-shadow:0 4px 0 #062b16;cursor:pointer;border-radius:2px}
+  #btn-entrer:active{transform:translateY(3px);box-shadow:0 1px 0 #062b16}
+  #erreur-mdp{color:var(--rouge);font-size:13px;min-height:18px;margin:12px 0 0}
+  .secousse{animation:secousse .4s}
+  @keyframes secousse{
+    0%,100%{transform:translateX(0)}20%{transform:translateX(-9px)}
+    40%{transform:translateX(9px)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)}}
+
+  /* ===== HUD (en haut à gauche) ===== */
+  #hud{position:fixed;top:12px;left:12px;z-index:40;display:flex;gap:8px;align-items:center;
+    background:rgba(31,41,51,0.94);border:3px solid #000;
+    box-shadow:0 0 0 2px var(--bord) inset, 0 8px 24px rgba(0,0,0,0.4);
+    padding:8px 10px;border-radius:4px;flex-wrap:wrap;max-width:94vw}
+  #hud .logo{font-family:monospace;font-weight:800;font-size:14px;letter-spacing:2px;
+    color:var(--vert);text-shadow:1px 1px 0 #000;margin-right:2px}
+  .hbtn{background:var(--bord);color:#fff;border:2px solid #000;font-size:12px;font-weight:700;
+    padding:6px 10px;cursor:pointer;border-radius:2px}
+  .hbtn:hover{background:#4a5a66}
+  .hbtn.off{opacity:.5;text-decoration:line-through}
+
+  /* ===== BARRE VÊTEMENTS (haut, agent sélectionné) ===== */
+  #vetements{position:fixed;top:12px;left:50%;transform:translateX(-50%);display:flex;gap:10px;
+    background:rgba(255,255,255,0.95);padding:8px 12px;border-radius:12px;
+    box-shadow:0 5px 20px rgba(0,0,0,0.3);align-items:center;font-size:13px;flex-wrap:wrap;
+    justify-content:center;max-width:94vw;z-index:30}
+  #vetements label{display:flex;align-items:center;gap:5px}
+  #vetements input{width:30px;height:30px;border:0;padding:0;background:none;cursor:pointer}
+
+  /* ===== PANNEAU DE DISCUSSION (bas gauche) ===== */
+  #panneau{position:fixed;left:12px;bottom:84px;width:min(380px,92vw);height:min(46vh,430px);z-index:40;
+    display:flex;flex-direction:column;background:rgba(31,41,51,0.96);border:4px solid #000;
+    box-shadow:0 0 0 3px var(--bord) inset, 0 12px 35px rgba(0,0,0,0.45);border-radius:4px;color:var(--texte)}
+  .entete{display:flex;justify-content:space-between;align-items:center;
+    padding:10px 12px;background:#111;border-bottom:3px solid #000}
+  .entete .titre{font-family:monospace;font-weight:800;font-size:13px;letter-spacing:2px;color:var(--vert)}
+  .sous-titre{font-size:11px;color:var(--gris);display:flex;align-items:center;gap:6px;margin-top:2px}
+  #point-etat{width:8px;height:8px;background:var(--rouge);display:inline-block;border:1px solid #000;border-radius:0}
+  #point-etat.ok{background:var(--vert)}
+  .mini-btn{background:var(--bord);color:#fff;border:2px solid #000;font-size:11px;
+    padding:5px 8px;cursor:pointer;border-radius:2px}
+  .mini-btn:hover{background:#4a5a66}
+  .avert{background:#4d3a00;color:#ffd479;font-size:12px;padding:8px 12px;border-bottom:2px solid #000}
+  #messages{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
+  .bulle{max-width:86%;padding:8px 11px;font-size:13px;line-height:1.45;
+    border:2px solid #000;border-radius:4px;white-space:pre-wrap;word-wrap:break-word}
+  .bulle-ia{align-self:flex-start;background:#2b3640;color:var(--texte)}
+  .bulle-user{align-self:flex-end;background:#1e90ff;color:#fff}
+  .bulle-err{align-self:stretch;background:#3a1d1d;color:#ffb4a8;font-size:12px}
+  .pts{display:inline-flex;gap:4px;align-items:flex-end;height:12px}
+  .pts span{width:5px;height:5px;background:var(--gris);animation:saut-dot 1s infinite}
+  .pts span:nth-child(2){animation-delay:.15s}
+  .pts span:nth-child(3){animation-delay:.3s}
+  @keyframes saut-dot{0%,100%{transform:translateY(0);opacity:.5}50%{transform:translateY(-5px);opacity:1}}
+  .bulle a, .note a{color:#ffd479}
+
+  /* ===== BARRE DE DISCUSSION (bas de page) ===== */
+  #barre-chat{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);width:min(740px,94vw);z-index:40;
+    display:flex;gap:8px;background:rgba(31,41,51,0.96);border:4px solid #000;
+    box-shadow:0 0 0 3px var(--bord) inset, 0 12px 35px rgba(0,0,0,0.45);border-radius:4px;
+    padding:10px;box-sizing:border-box}
+  #saisie{flex:1;padding:12px;background:#1b2229;border:2px solid var(--bord);color:#fff;
+    font-size:14px;border-radius:2px;outline:none;min-width:0}
+  #saisie:focus{border-color:var(--vert)}
+  #btn-envoyer{padding:12px 16px;background:var(--vert);color:#06220f;font-weight:800;
+    border:2px solid #000;cursor:pointer;border-radius:2px}
+  #btn-envoyer:disabled{background:var(--bord);color:#8895a0;cursor:not-allowed}
+
+  /* ===== TOAST ===== */
+  #toast{position:fixed;top:70px;left:50%;transform:translateX(-50%);z-index:60;
+    background:rgba(17,17,17,0.88);color:#fff;font-size:14px;padding:10px 18px;
+    border:2px solid #000;border-radius:4px;opacity:0;transition:opacity .4s;pointer-events:none;
+    max-width:88vw;text-align:center}
+  #toast.visible{opacity:1}
+
+  /* ===== MODALE RÉGLAGES ===== */
+  #reglages{position:fixed;inset:0;z-index:120;display:flex;align-items:center;
+    justify-content:center;background:rgba(0,0,0,0.6)}
+  .carte-reglages{width:min(430px,88vw);background:#1f2933;border:4px solid #000;
+    box-shadow:0 0 0 3px var(--bord) inset;padding:20px;border-radius:4px;
+    max-height:86vh;overflow:auto;color:var(--texte);box-sizing:border-box}
+  .carte-reglages h2{margin:0 0 14px;font-size:16px;letter-spacing:1px;
+    color:var(--vert);font-family:monospace}
+  .carte-reglages label{display:block;font-size:12px;color:var(--gris);margin:10px 0 4px}
+  .carte-reglages input{width:100%;box-sizing:border-box;padding:10px;background:#111;
+    border:2px solid var(--bord);color:#fff;font-size:13px;border-radius:2px;outline:none}
+  .carte-reglages input:focus{border-color:var(--vert)}
+  .note{font-size:11px;color:#8fa0ab;line-height:1.5;margin:12px 0 0;
+    background:#141a20;padding:9px;border-left:3px solid var(--vert)}
+  .rang-btns{display:flex;gap:8px;margin-top:14px}
+  .rang-btns button{flex:1;padding:10px;font-weight:700;font-size:12px;
+    border:2px solid #000;cursor:pointer;border-radius:2px}
+  .rang-btns .vert{background:var(--vert);color:#06220f}
+  .rang-btns button:not(.vert){background:var(--bord);color:#fff}
+  .rang-btns a{flex:1;padding:10px;font-weight:700;font-size:12px;border:2px solid #000;
+    border-radius:2px;background:#2b3640;color:#ffd479;text-align:center;text-decoration:none;
+    box-sizing:border-box;display:block}
+  .rang-btns a:hover{background:#35424e}
+
+  @media (max-width:600px){
+    #panneau{left:8px;right:8px;width:auto;bottom:88px;height:40vh}
+    #vetements{top:66px}
+    #hud{gap:5px;padding:6px 8px}
+  }
+</style>
+</head>
+<body>
+
+<!-- ================= PORTE D'AUTHENTIFICATION ================= -->
+<div id="porte">
+  <div class="carte">
+    <div class="logo">CIVILIZAT-X3</div>
+    <p class="sous">Zone protégée — entre le mot de passe pour accéder au monde</p>
+    <input id="mdp" type="password" placeholder="Mot de passe" autocomplete="off">
+    <button id="btn-entrer">ENTRER</button>
+    <p id="erreur-mdp"></p>
+  </div>
+</div>
+
+<!-- ================= HUD ================= -->
+<div id="hud">
+  <div class="logo">CIVILIZAT-X3</div>
+  <button id="btn-plus-agent" class="hbtn">+ Agent</button>
+  <button id="btn-son" class="hbtn">Son</button>
+  <button id="btn-voix" class="hbtn">Voix</button>
+  <button id="btn-reglages" class="hbtn">Réglages</button>
+</div>
+
+<!-- ================= VÊTEMENTS DE L'AGENT SÉLECTIONNÉ ================= -->
+<div id="vetements" class="cache">
+  <label>Peau <input type="color" id="c-peau" value="#f2d5a0"></label>
+  <label>Cheveux <input type="color" id="c-cheveu" value="#3b2314"></label>
+  <label>T-shirt <input type="color" id="c-tshirt" value="#1e90ff"></label>
+  <label>Pantalon <input type="color" id="c-pantalon" value="#2d3436"></label>
+</div>
+
+<!-- ================= PANNEAU DE DISCUSSION ================= -->
+<div id="panneau" class="cache">
+  <div class="entete">
+    <div>
+      <div class="titre" id="p-nom">—</div>
+      <div class="sous-titre"><span id="point-etat"></span> <span id="p-modele">Nemotron 3 Ultra (NVIDIA)</span></div>
+    </div>
+    <button id="btn-fermer-panneau" class="mini-btn">Fermer</button>
+  </div>
+  <div id="avert-cle" class="avert">IA non configurée : déploie le mini-proxy Cloudflare (bouton dans Réglages), puis colle l'URL du worker + ta clé nvapi-... dans Réglages.</div>
+  <div id="messages"></div>
+</div>
+
+<!-- ================= BARRE DE DISCUSSION (CLAVIER) ================= -->
+<div id="barre-chat" class="cache">
+  <input id="saisie" type="text" placeholder="Écris ton message à cet agent..." autocomplete="off">
+  <button id="btn-envoyer">Envoyer</button>
+</div>
+
+<!-- ================= TOAST ================= -->
+<div id="toast"></div>
+
+<!-- ================= MODALE RÉGLAGES ================= -->
+<div id="reglages" class="cache">
+  <div class="carte-reglages">
+    <h2>Réglages IA</h2>
+    <label>Clé API NVIDIA (nvapi-...) — optionnelle si le worker la garde pour toi</label>
+    <input id="chp-cle" type="password" placeholder="nvapi-..." autocomplete="off">
+    <label>Modèle</label>
+    <input id="chp-modele" type="text" placeholder="nvidia/nemotron-3-ultra-550b-a55b">
+    <label>URL du serveur IA — colle simplement l'URL de ton worker Cloudflare</label>
+    <input id="chp-url" type="text" placeholder="https://lil523-evlk-github-io.lilvince158.workers.dev" autocomplete="off" spellcheck="false">
+    <p class="note">Le navigateur bloque les appels directs vers NVIDIA (CORS). Le plus simple :
+    clique sur <b>« Déployer le proxy (1 clic) »</b> ci-dessous (gratuit, connexion GitHub acceptée),
+    puis colle ici l'URL du worker affichée par Cloudflare (https://…workers.dev) et ta clé
+    <b>nvapi-...</b> (générée sur <a href="https://build.nvidia.com" target="_blank" rel="noopener">build.nvidia.com</a>).
+    Ta clé reste uniquement dans ce navigateur (localStorage) — ne la publie jamais sur GitHub.
+    Alternative plus sécurisée : définis le secret <b>NVIDIA_KEY</b> dans Cloudflare et laisse la clé vide ici.</p>
+    <div class="rang-btns">
+      <a id="btn-deployer" href="https://deploy.workers.cloudflare.com/?url=https://github.com/lil523-evlk/lil523-evlk.github.io" target="_blank" rel="noopener">Déployer le proxy (1 clic)</a>
+      <button id="btn-tester">Tester</button>
+    </div>
+    <p id="resultat-test" class="note cache"></p>
+    <div class="rang-btns">
+      <button id="btn-enregistrer" class="vert">Enregistrer</button>
+      <button id="btn-effacer">Effacer</button>
+      <button id="btn-fermer-reglages">Fermer</button>
+    </div>
+  </div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+/* ============================================================
+   RÉGLAGES IA (compatibles avec l'ancienne version)
+   ============================================================ */
+const DEFAUT_URL = 'https://integrate.api.nvidia.com/v1/chat/completions';
+const DEFAUT_MODELE = 'nvidia/nemotron-3-ultra-550b-a55b';
+const LIEN_DEPLOY = 'https://deploy.workers.cloudflare.com/?url=https://github.com/lil523-evlk/lil523-evlk.github.io';
+
+/* Accepte l'URL du worker nue (https://…workers.dev), complète, ou avec des / à la fin */
+function urlChat(u){
+  u = (u || '').trim().replace(/\/+$/, '');
+  if(!u || u === DEFAUT_URL.replace(/\/+$/, '')) return DEFAUT_URL;
+  if(!/\/chat\/completions$/.test(u)) u += '/v1/chat/completions';
+  return u;
+}
+function lireConfig(){
+  return {
+    cle: localStorage.getItem('cx3-cle') || '',
+    modele: localStorage.getItem('cx3-modele') || DEFAUT_MODELE,
+    url: localStorage.getItem('cx3-url') || DEFAUT_URL
+  };
+}
+
+/* ============================================================
+   SONS (Web Audio) + VOIX (synthèse vocale)
+   ============================================================ */
+let sonOn = localStorage.getItem('cx3-son') !== '0';
+let voixOn = localStorage.getItem('cx3-tts') !== '0';
+let ctxAudio = null;
+
+function bip(freq, duree = 0.08, type = 'square', vol = 0.05, freqFin = 0){
+  if(!sonOn) return;
+  try{
+    ctxAudio = ctxAudio || new (window.AudioContext || window.webkitAudioContext)();
+    const o = ctxAudio.createOscillator();
+    const gn = ctxAudio.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, ctxAudio.currentTime);
+    if(freqFin > 0) o.frequency.exponentialRampToValueAtTime(freqFin, ctxAudio.currentTime + duree);
+    gn.gain.setValueAtTime(vol, ctxAudio.currentTime);
+    gn.gain.exponentialRampToValueAtTime(0.0001, ctxAudio.currentTime + duree);
+    o.connect(gn); gn.connect(ctxAudio.destination);
+    o.start(); o.stop(ctxAudio.currentTime + duree);
+  }catch(e){}
+}
+function sonEnvoi(){ bip(520, 0.07, 'square', 0.04); }
+function sonReception(){ bip(880, 0.08, 'sine', 0.06); setTimeout(() => bip(1175, 0.1, 'sine', 0.05), 90); }
+function sonSaut(){ bip(240, 0.2, 'sine', 0.07, 620); }
+function sonBloc(){ bip(150, 0.12, 'square', 0.07); }
+function sonSelection(){ bip(700, 0.05, 'sine', 0.05); }
+
+/* La voix : l'agent parle à voix haute (synthèse vocale du navigateur, en français) */
+function parler(texte){
+  if(!voixOn || !('speechSynthesis' in window)) return;
+  try{
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(String(texte).slice(0, 500));
+    u.lang = 'fr-FR';
+    const voix = speechSynthesis.getVoices();
+    const fr = voix.find(v => v.lang && v.lang.toLowerCase().startsWith('fr'));
+    if(fr) u.voice = fr;
+    u.rate = 1.05;
+    u.pitch = 1.05;
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
+if('speechSynthesis' in window){
+  speechSynthesis.getVoices(); /* pré-charge la liste des voix */
+  speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices();
+}
+
+/* ============================================================
+   LE MONDE : terrain de blocs style Minecraft
+   ============================================================ */
+const DEMI = 12;         /* le monde fait 24 x 24 blocs (de -12 à +11) */
+const G = 25;            /* g : la gravité qui attire les masses vers le sol (blocs/s²) */
+const HAUTEUR_MAX = 24;  /* garde-fou pour la physique */
+
+/* Bruit déterministe : le monde est identique pour tous les agents et à chaque visite */
+function hash2(x, z){
+  const h = Math.sin(x * 127.1 + z * 311.7) * 43758.5453;
+  return h - Math.floor(h);
+}
+/* Nombre de blocs naturels empilés dans la colonne (cx, cz) : collines douces */
+function hauteurNat(cx, cz){
+  if(Math.abs(cx) >= DEMI || Math.abs(cz) >= DEMI) return 1;
+  let h = 1;
+  if(hash2(cx, cz) > 0.72) h++;
+  if(hash2(cx + 40, cz + 40) > 0.88) h++;
+  if(Math.hypot(cx, cz) < 4) h = 1; /* zone de départ plate au centre */
+  return h;
+}
+
+/* Blocs non naturels : arbres + tout ce que les agents construisent. Clé "x,y,z". */
+const blocsExtras = new Map();
+const cle = (x, y, z) => x + ',' + y + ',' + z;
+
+function estSolide(cx, cy, cz){
+  if(cy < 0) return true;
+  if(cy < hauteurNat(cx, cz)) return true;
+  return blocsExtras.has(cle(cx, cy, cz));
+}
+/* Hauteur du sol dans une colonne : on monte tant que les blocs sont empilés (les blocs flottants sont ignorés) */
+function surfaceColonne(cx, cz){
+  let y = 0;
+  while(y < HAUTEUR_MAX && estSolide(cx, y, cz)) y++;
+  return y;
+}
+
+/* Arbres décoratifs (bois + feuilles) rangés dans blocsExtras */
+function planterArbres(){
+  let n = 0;
+  for(let cx = -DEMI + 2; cx < DEMI - 2 && n < 6; cx++){
+    for(let cz = -DEMI + 2; cz < DEMI - 2 && n < 6; cz++){
+      if(hash2(cx * 7 + 3, cz * 13 + 5) > 0.965 && Math.hypot(cx, cz) > 6){
+        const base = hauteurNat(cx, cz);
+        for(let y = base; y < base + 3; y++) blocsExtras.set(cle(cx, y, cz), 'bois');
+        for(let dx = -1; dx <= 1; dx++){
+          for(let dz = -1; dz <= 1; dz++){
+            for(let dy = 3; dy <= 4; dy++){
+              if(dy === 4 && Math.abs(dx) + Math.abs(dz) > 1) continue;
+              if(dx === 0 && dz === 0 && dy === 3) continue;
+              blocsExtras.set(cle(cx + dx, base + dy, cz + dz), 'feuilles');
+            }
+          }
+        }
+        blocsExtras.set(cle(cx, base + 5, cz), 'feuilles');
+        n++;
+      }
+    }
+  }
+}
+planterArbres();
+
+/* ============================================================
+   SCÈNE THREE.JS
+   ============================================================ */
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);
+scene.fog = new THREE.Fog(0x87ceeb, 45, 110);
+
+const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 300);
+camera.position.set(10, 9, 14);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+/* Caméra : suit l'agent cliqué, ne peut ni passer sous le terrain ni se balader librement */
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.enablePan = false;
+controls.target.set(0, 2, 0);
+controls.minDistance = 3;
+controls.maxDistance = 22;
+controls.maxPolarAngle = Math.PI / 2 - 0.12; /* interdit de descendre sous l'horizon */
+
+scene.add(new THREE.AmbientLight(0xffffff, 0.8));
+const soleil = new THREE.DirectionalLight(0xffffff, 1.4);
+soleil.position.set(14, 26, 10);
+soleil.castShadow = true;
+soleil.shadow.mapSize.set(2048, 2048);
+soleil.shadow.camera.left = -22;
+soleil.shadow.camera.right = 22;
+soleil.shadow.camera.top = 22;
+soleil.shadow.camera.bottom = -22;
+scene.add(soleil);
+
+/* ---------- Rendu du terrain naturel (instancié, construit une fois) ---------- */
+const GEO_BLOC = new THREE.BoxGeometry(1, 1, 1);
+const GEO_HERBE = new THREE.BoxGeometry(1.002, 0.14, 1.002);
+const MAT_TERRE = new THREE.MeshStandardMaterial({ color: 0x86603f, roughness: 0.9 });
+const MAT_HERBE = new THREE.MeshStandardMaterial({ color: 0x6ab04c, roughness: 0.85 });
+const MAT_PIERRE = new THREE.MeshStandardMaterial({ color: 0x9e9e9e, roughness: 0.7 });
+const MAT_BOIS = new THREE.MeshStandardMaterial({ color: 0x6b4a2b, roughness: 0.85 });
+const MAT_FEUILLES = new THREE.MeshStandardMaterial({ color: 0x3e8e41, roughness: 0.85 });
+const MATS_EXTRAS = { pierre: MAT_PIERRE, bois: MAT_BOIS, feuilles: MAT_FEUILLES };
+
+function construireTerrain(){
+  const terre = [];
+  const herbe = [];
+  for(let cx = -DEMI; cx < DEMI; cx++){
+    for(let cz = -DEMI; cz < DEMI; cz++){
+      const h = hauteurNat(cx, cz);
+      /* hauteur minimale des 4 voisins : un bloc est visible s'il dépasse ou s'il est au sommet */
+      const voisins = [hauteurNat(cx + 1, cz), hauteurNat(cx - 1, cz), hauteurNat(cx, cz + 1), hauteurNat(cx, cz - 1)];
+      const minVoisin = Math.min(...voisins);
+      for(let y = 0; y < h; y++){
+        const visible = (y === h - 1) || (y >= minVoisin);
+        if(!visible) continue;
+        terre.push([cx + 0.5, y + 0.5, cz + 0.5]);
+        if(y === h - 1) herbe.push([cx + 0.5, y + 0.93, cz + 0.5]);
+      }
+    }
+  }
+  const dummy = new THREE.Object3D();
+  function instancier(geo, mat, positions){
+    const m = new THREE.InstancedMesh(geo, mat, positions.length);
+    positions.forEach((p, i) => {
+      dummy.position.set(p[0], p[1], p[2]);
+      dummy.updateMatrix();
+      m.setMatrixAt(i, dummy.matrix);
+    });
+    m.instanceMatrix.needsUpdate = true;
+    m.castShadow = true;
+    m.receiveShadow = true;
+    scene.add(m);
+    return m;
+  }
+  instancier(GEO_BLOC, MAT_TERRE, terre);
+  instancier(GEO_HERBE, MAT_HERBE, herbe);
+}
+construireTerrain();
+
+/* ---------- Rendu des blocs extras (arbres + constructions) ---------- */
+const groupeExtras = new THREE.Group();
+scene.add(groupeExtras);
+function reconstruireExtras(){
+  while(groupeExtras.children.length) groupeExtras.remove(groupeExtras.children[0]);
+  for(const [k, type] of blocsExtras){
+    const [x, y, z] = k.split(',').map(Number);
+    const m = new THREE.Mesh(GEO_BLOC, MATS_EXTRAS[type] || MAT_PIERRE);
+    m.position.set(x + 0.5, y + 0.5, z + 0.5);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    groupeExtras.add(m);
+  }
+}
+reconstruireExtras();
+
+/* ---------- Anneau de sélection sous l'agent suivi ---------- */
+const anneau = new THREE.Mesh(
+  new THREE.RingGeometry(0.75, 1.0, 36),
+  new THREE.MeshBasicMaterial({ color: 0x2ecc71, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
+);
+anneau.rotation.x = -Math.PI / 2;
+anneau.visible = false;
+scene.add(anneau);
+
+/* ============================================================
+   LES AGENTS : personnages Minecraft avec physique (gravité g)
+   ============================================================ */
+function assombrir(hex, f = 0.75){
+  const c = new THREE.Color(hex).multiplyScalar(f);
+  return '#' + c.getHexString();
+}
+function creerEtiquette(nom){
+  const cv = document.createElement('canvas');
+  cv.width = 256; cv.height = 64;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = 'rgba(17,17,17,0.72)';
+  ctx.fillRect(28, 8, 200, 48);
+  ctx.strokeStyle = '#2ecc71';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(28, 8, 200, 48);
+  ctx.font = 'bold 26px monospace';
+  ctx.fillStyle = '#2ecc71';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(nom.toUpperCase().slice(0, 14), 128, 33);
+  const tex = new THREE.CanvasTexture(cv);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex }));
+  sp.scale.set(2.6, 0.65, 1);
+  return sp;
+}
+
+const agents = [];
+class Agent {
+  constructor(id, nom, couleurs){
+    this.id = id;
+    this.nom = nom;
+    this.couleurs = Object.assign({ peau: '#f2d5a0', cheveux: '#3b2314', tshirt: '#1e90ff', pantalon: '#2d3436' }, couleurs);
+    this.couleurs.tshirtFonce = assombrir(this.couleurs.tshirt);
+    this.pos = new THREE.Vector3(0.5, 6, 0.5); /* les pieds ; tombera jusqu'au sol avec la gravité */
+    this.vy = 0;
+    this.grounded = false;
+    this.face = Math.random() * Math.PI * 2;
+    this.graine = Math.random() * 10;
+    this.modeIA = 'neutre';      /* neutre | reflechit | parle */
+    this.hopDebut = -10;
+    this.mouvement = null;       /* {dir, fin} */
+    this.tourne = null;          /* {debut, duree, delta, face0} */
+    this.brasGJusqua = -10;
+    this.brasDJusqua = -10;
+    this.danseJusqua = -10;
+    this.enCours = false;
+    this.historique = chargerMemoire(id);
+    this.construireCorps();
+  }
+
+  construireCorps(){
+    const g = this.group = new THREE.Group();
+    const c = this.couleurs;
+    this.matPeau = new THREE.MeshStandardMaterial({ color: c.peau, roughness: 0.85 });
+    this.matCheveu = new THREE.MeshStandardMaterial({ color: c.cheveux, roughness: 0.85 });
+    this.matTshirt = new THREE.MeshStandardMaterial({ color: c.tshirt, roughness: 0.85 });
+    this.matTshirtF = new THREE.MeshStandardMaterial({ color: c.tshirtFonce, roughness: 0.85 });
+    this.matPantalon = new THREE.MeshStandardMaterial({ color: c.pantalon, roughness: 0.85 });
+    this.matChaussure = new THREE.MeshStandardMaterial({ color: '#111111', roughness: 0.85 });
+
+    const boite = (w, h, d, mat, x, y, z, parent = g) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      m.position.set(x, y, z);
+      m.castShadow = true;
+      parent.add(m);
+      return m;
+    };
+
+    /* Jambes : pivot à la hanche (y = 1.5) pour la marche */
+    this.jambeG = new THREE.Group(); this.jambeG.position.set(-0.28, 1.5, 0); g.add(this.jambeG);
+    boite(0.48, 1.5, 0.48, this.matPantalon, 0, -0.75, 0, this.jambeG);
+    boite(0.5, 0.24, 0.62, this.matChaussure, 0, -1.38, 0.05, this.jambeG);
+    this.jambeD = new THREE.Group(); this.jambeD.position.set(0.28, 1.5, 0); g.add(this.jambeD);
+    boite(0.48, 1.5, 0.48, this.matPantalon, 0, -0.75, 0, this.jambeD);
+    boite(0.5, 0.24, 0.62, this.matChaussure, 0, -1.38, 0.05, this.jambeD);
+
+    /* Corps / t-shirt */
+    boite(0.95, 1.5, 0.5, this.matTshirt, 0, 2.25, 0);
+    boite(0.3, 0.3, 0.02, this.matTshirtF, -0.2, 2.4, 0.26);
+
+    /* Bras : pivot à l'épaule (y = 3) */
+    this.brasG = new THREE.Group(); this.brasG.position.set(-0.7, 3, 0); g.add(this.brasG);
+    boite(0.4, 0.5, 0.4, this.matTshirt, 0, -0.25, 0, this.brasG);
+    boite(0.38, 1, 0.38, this.matPeau, 0, -1, 0, this.brasG);
+    this.brasD = new THREE.Group(); this.brasD.position.set(0.7, 3, 0); g.add(this.brasD);
+    boite(0.4, 0.5, 0.4, this.matTshirt, 0, -0.25, 0, this.brasD);
+    boite(0.38, 1, 0.38, this.matPeau, 0, -1, 0, this.brasD);
+
+    /* Tête (pivot à la base, y = 3) */
+    this.tete = new THREE.Group(); this.tete.position.set(0, 3, 0); g.add(this.tete);
+    boite(1, 1, 1, this.matPeau, 0, 0.5, 0, this.tete);
+    /* Cheveux */
+    boite(1.06, 0.35, 1.06, this.matCheveu, 0, 0.85, 0, this.tete);
+    boite(1.06, 0.6, 0.15, this.matCheveu, 0, 0.65, -0.5, this.tete);
+    boite(0.15, 0.6, 1, this.matCheveu, -0.5, 0.65, 0, this.tete);
+    boite(0.15, 0.6, 1, this.matCheveu, 0.5, 0.65, 0, this.tete);
+    const matFrange = new THREE.MeshStandardMaterial({ color: assombrir(c.cheveux, 1.6), roughness: 0.85 });
+    boite(1.06, 0.2, 0.15, matFrange, 0, 0.95, 0.5, this.tete);
+    /* Visage */
+    boite(0.22, 0.26, 0.01, new THREE.MeshStandardMaterial({ color: '#ffffff' }), -0.22, 0.55, 0.50, this.tete);
+    boite(0.22, 0.26, 0.01, new THREE.MeshStandardMaterial({ color: '#ffffff' }), 0.22, 0.55, 0.50, this.tete);
+    boite(0.12, 0.18, 0.02, new THREE.MeshStandardMaterial({ color: '#111111' }), -0.22, 0.55, 0.52, this.tete);
+    boite(0.12, 0.18, 0.02, new THREE.MeshStandardMaterial({ color: '#111111' }), 0.22, 0.55, 0.52, this.tete);
+    boite(0.12, 0.15, 0.05, new THREE.MeshStandardMaterial({ color: '#e8b88a' }), 0, 0.35, 0.52, this.tete);
+    boite(0.35, 0.08, 0.02, new THREE.MeshStandardMaterial({ color: '#8d5a2b' }), 0, 0.15, 0.51, this.tete);
+
+    /* Étiquette (nom au-dessus de la tête) */
+    this.etiquette = creerEtiquette(this.nom);
+    this.etiquette.position.set(0, 4.75, 0);
+    g.add(this.etiquette);
+
+    /* Hitbox invisible pour le clic de sélection */
+    this.hitbox = new THREE.Mesh(
+      new THREE.BoxGeometry(1.3, 4.1, 1.3),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    this.hitbox.position.y = 2.05;
+    this.hitbox.userData.agent = this;
+    g.add(this.hitbox);
+
+    g.scale.setScalar(0.62); /* environ 2,5 blocs de haut */
+    scene.add(g);
+  }
+
+  /* ---------- Physique + animation, appelé à chaque image ---------- */
+  update(dt, t){
+    /* Rotation en cours (tourner_gauche, tourner_droite, tourner_sur_toi) */
+    if(this.tourne){
+      const p = Math.min(1, (t - this.tourne.debut) / this.tourne.duree);
+      const e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+      this.face = this.tourne.face0 + this.tourne.delta * e;
+      if(p >= 1){
+        this.face = this.tourne.face0 + this.tourne.delta;
+        this.tourne = null;
+      }
+    }
+
+    /* Marche : avancer / reculer, bloqué par les murs trop hauts et les bords du monde */
+    let enMouvement = false;
+    if(this.mouvement && t < this.mouvement.fin){
+      const v = 2.2 * dt * this.mouvement.dir;
+      const nx = this.pos.x + Math.sin(this.face) * v;
+      const nz = this.pos.z + Math.cos(this.face) * v;
+      if(Math.abs(nx) < DEMI - 0.5 && Math.abs(nz) < DEMI - 0.5){
+        const sy = surfaceColonne(Math.floor(nx), Math.floor(nz));
+        if(sy - this.pos.y <= 1.05){
+          this.pos.x = nx;
+          this.pos.z = nz;
+          enMouvement = true;
+        } else {
+          this.mouvement = null; /* marche bloquée (trop haut) */
+        }
+      } else {
+        this.mouvement = null; /* bord du monde */
+      }
+    } else {
+      this.mouvement = null;
+    }
+
+    /* GRAVITÉ : g attire l'agent vers le sol, il ne peut pas s'envoler */
+    const sy = surfaceColonne(Math.floor(this.pos.x), Math.floor(this.pos.z));
+    if(!this.grounded){
+      this.vy -= G * dt;
+      this.pos.y += this.vy * dt;
+      if(this.pos.y <= sy){
+        this.pos.y = sy;
+        this.vy = 0;
+        this.grounded = true;
+      }
+    } else {
+      if(sy < this.pos.y - 0.12){
+        this.grounded = false; /* il marche dans le vide : la gravité prend le relais */
+        this.vy = 0;
+      } else if(sy > this.pos.y){
+        this.pos.y = Math.min(sy, this.pos.y + dt * 6); /* escalade douce d'un bloc */
+      } else {
+        this.pos.y = sy;
+      }
+    }
+
+    /* Position rendue (saut de joie + petits rebonds de danse purement visuels) */
+    const phaseHop = (t - this.hopDebut) * 4;
+    const hop = (phaseHop >= 0 && phaseHop <= Math.PI) ? Math.sin(phaseHop) * 0.4 : 0;
+    const danse = t < this.danseJusqua;
+    const rebond = danse ? Math.abs(Math.sin(t * 8)) * 0.22 : 0;
+    this.group.position.set(this.pos.x, this.pos.y + hop + rebond, this.pos.z);
+    this.group.rotation.y = this.face + (danse ? Math.sin(t * 6) * 0.4 : 0);
+
+    this.animerMembres(t, enMouvement, danse);
+  }
+
+  animerMembres(t, bouge, danse){
+    /* Jambes */
+    const swing = bouge ? Math.sin(t * 9) * 0.55 : Math.sin(t * 2 + this.graine) * 0.04;
+    this.jambeG.rotation.x = swing;
+    this.jambeD.rotation.x = -swing;
+
+    /* Tête */
+    this.tete.rotation.y = Math.sin(t * 0.5 + this.graine) * 0.25;
+    this.tete.rotation.x = (this.modeIA === 'parle') ? Math.sin(t * 6) * 0.1 : 0;
+
+    /* Bras */
+    if(danse){
+      this.brasG.rotation.x = -2.4 + Math.sin(t * 10) * 0.5;
+      this.brasG.rotation.z = 0.5;
+      this.brasD.rotation.x = -2.4 - Math.sin(t * 10) * 0.5;
+      this.brasD.rotation.z = -0.5;
+    } else if(this.modeIA === 'reflechit'){
+      this.brasG.rotation.x = -2.7 + Math.sin(t * 8) * 0.12;
+      this.brasG.rotation.z = 0.25;
+      this.brasD.rotation.x = -2.7 + Math.cos(t * 8) * 0.12;
+      this.brasD.rotation.z = -0.25;
+    } else {
+      const excite = (this.modeIA === 'parle') ? Math.sin(t * 10) * 0.12 : 0;
+      let bg = Math.sin(t * 2 + this.graine) * 0.06 + excite + (bouge ? -swing * 0.7 : 0);
+      let bd = -Math.sin(t * 2 + this.graine) * 0.06 - excite + (bouge ? swing * 0.7 : 0);
+      let zg = 0, zd = 0;
+      if(t < this.brasGJusqua){ bg = -2.7 + Math.sin(t * 5) * 0.25; zg = 0.3; }
+      if(t < this.brasDJusqua){ bd = -2.7 + Math.sin(t * 5) * 0.25; zd = -0.3; }
+      this.brasG.rotation.x = bg; this.brasG.rotation.z = zg;
+      this.brasD.rotation.x = bd; this.brasD.rotation.z = zd;
+    }
+  }
+}
+
+/* ---------- Mémoire par agent (localStorage, clé cx3-memoire-<id>) ---------- */
+function cleMemoire(id){ return 'cx3-memoire-' + id; }
+function chargerMemoire(id){
+  try{
+    const v = JSON.parse(localStorage.getItem(cleMemoire(id)));
+    return Array.isArray(v) ? v : [];
+  }catch(e){ return []; }
+}
+function sauverMemoire(agent){
+  try{
+    localStorage.setItem(cleMemoire(agent.id), JSON.stringify(agent.historique.slice(-100)));
+  }catch(e){}
+}
+
+function creerAgent(id, nom, couleurs, x, z){
+  const a = new Agent(id, nom, couleurs);
+  a.pos.set(x, surfaceColonne(Math.floor(x), Math.floor(z)) + 2, z);
+  agents.push(a);
+  return a;
+}
+
