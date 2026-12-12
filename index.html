@@ -228,7 +228,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.appendChild(renderer.domElement);
 
-const controls = new THREE.OrbitControls(camera, renderer.domElement);
+const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.target.set(0, 2, 0);
 controls.maxPolarAngle = Math.PI/2 - 0.05;
@@ -594,7 +594,7 @@ document.getElementById('btn-tester').addEventListener('click', async () => {
     }
   }catch(e){
     res.style.color = '#ff7675';
-    res.textContent = 'Échec — ' + (e.message || '') + '. Le navigateur n\'a pas pu joindre cette URL : vérifie que l'URL du worker est exacte (https://…workers.dev).';
+    res.textContent = 'Échec — ' + (e.message || '') + '. Le navigateur n\'a pas pu joindre cette URL : vérifie que l\'URL du worker est exacte (https://…workers.dev).';
   }
 });
 document.getElementById('btn-ia').addEventListener('click', () => {
