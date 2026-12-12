@@ -721,3 +721,530 @@ function creerAgent(id, nom, couleurs, x, z){
   return a;
 }
 
+/* ============================================================
+   SÉLECTION : cliquer sur un agent → la caméra le suit
+   ============================================================ */
+let agentSelectionne = null;
+const raycaster = new THREE.Raycaster();
+const pointeur = new THREE.Vector2();
+let posPointerDown = null;
+
+renderer.domElement.addEventListener('pointerdown', e => {
+  posPointerDown = [e.clientX, e.clientY];
+});
+renderer.domElement.addEventListener('pointerup', e => {
+  if(!posPointerDown) return;
+  const dx = e.clientX - posPointerDown[0];
+  const dy = e.clientY - posPointerDown[1];
+  posPointerDown = null;
+  if(dx * dx + dy * dy > 25) return; /* c'était un déplacement de caméra, pas un clic */
+  pointeur.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  raycaster.setFromCamera(pointeur, camera);
+  const touches = raycaster.intersectObjects(agents.map(a => a.hitbox), false);
+  if(touches.length && touches[0].object.userData.agent){
+    selectionner(touches[0].object.userData.agent);
+  }
+});
+
+/* ---------- Références DOM ---------- */
+const elCle = document.getElementById('chp-cle');
+const elModele = document.getElementById('chp-modele');
+const elUrl = document.getElementById('chp-url');
+const elPoint = document.getElementById('point-etat');
+const avert = document.getElementById('avert-cle');
+const zoneMessages = document.getElementById('messages');
+const champSaisie = document.getElementById('saisie');
+const btnEnvoyer = document.getElementById('btn-envoyer');
+const modale = document.getElementById('reglages');
+const barreChat = document.getElementById('barre-chat');
+const panneau = document.getElementById('panneau');
+const barreVetements = document.getElementById('vetements');
+
+let toastTimer = null;
+function toast(texte, duree = 4500){
+  const el = document.getElementById('toast');
+  el.textContent = texte;
+  el.classList.add('visible');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('visible'), duree);
+}
+
+function ajouterBulle(texte, type){
+  const div = document.createElement('div');
+  div.className = 'bulle bulle-' + type;
+  div.textContent = texte;
+  zoneMessages.appendChild(div);
+  zoneMessages.scrollTop = zoneMessages.scrollHeight;
+  return div;
+}
+function ajouterNotice(titre, aideHtml){
+  const div = document.createElement('div');
+  div.className = 'bulle bulle-err';
+  const l1 = document.createElement('div');
+  l1.textContent = titre;
+  const l2 = document.createElement('div');
+  l2.innerHTML = aideHtml; /* texte fixe écrit par le site, jamais du contenu utilisateur */
+  div.appendChild(l1); div.appendChild(l2);
+  zoneMessages.appendChild(div);
+  zoneMessages.scrollTop = zoneMessages.scrollHeight;
+}
+
+function afficherHistorique(a){
+  zoneMessages.innerHTML = '';
+  for(const m of a.historique){
+    if(m.role === 'user') ajouterBulle(m.content, 'user');
+    else if(m.role === 'assistant') ajouterBulle(extraireActions(m.content).propre || '(action)', 'ia');
+  }
+  if(a.historique.length === 0){
+    ajouterBulle("Salut ! Je suis " + a.nom + ", l'IA qui habite ce personnage. Pose-moi tes questions : je peux marcher, sauter, danser, construire et casser des blocs.", 'ia');
+  }
+  zoneMessages.scrollTop = zoneMessages.scrollHeight;
+}
+
+function selectionner(a){
+  if(agentSelectionne === a) return;
+  agentSelectionne = a;
+  sonSelection();
+  if('speechSynthesis' in window) speechSynthesis.cancel();
+  barreVetements.classList.remove('cache');
+  panneau.classList.remove('cache');
+  barreChat.classList.remove('cache');
+  document.getElementById('p-nom').textContent = a.nom.toUpperCase();
+  document.getElementById('c-peau').value = a.couleurs.peau;
+  document.getElementById('c-cheveu').value = a.couleurs.cheveux;
+  document.getElementById('c-tshirt').value = a.couleurs.tshirt;
+  document.getElementById('c-pantalon').value = a.couleurs.pantalon;
+  afficherHistorique(a);
+  majEtat();
+  toast("Caméra verrouillée sur " + a.nom + " — bouton « Fermer » du panneau pour la libérer.", 3500);
+}
+function deselectionner(){
+  agentSelectionne = null;
+  if('speechSynthesis' in window) speechSynthesis.cancel();
+  anneau.visible = false;
+  barreVetements.classList.add('cache');
+  panneau.classList.add('cache');
+  barreChat.classList.add('cache');
+}
+document.getElementById('btn-fermer-panneau').addEventListener('click', deselectionner);
+
+/* ---------- Couleurs de l'agent sélectionné ---------- */
+function majCouleurAgent(a, partie, valeur){
+  a.couleurs[partie] = valeur;
+  if(partie === 'peau') a.matPeau.color.set(valeur);
+  if(partie === 'cheveux') a.matCheveu.color.set(valeur);
+  if(partie === 'tshirt'){
+    a.matTshirt.color.set(valeur);
+    a.matTshirtF.color.set(valeur).multiplyScalar(0.75);
+    a.couleurs.tshirtFonce = '#' + new THREE.Color(valeur).multiplyScalar(0.75).getHexString();
+  }
+  if(partie === 'pantalon') a.matPantalon.color.set(valeur);
+}
+document.getElementById('c-peau').addEventListener('input', e => {
+  if(agentSelectionne) majCouleurAgent(agentSelectionne, 'peau', e.target.value);
+});
+document.getElementById('c-cheveu').addEventListener('input', e => {
+  if(agentSelectionne) majCouleurAgent(agentSelectionne, 'cheveux', e.target.value);
+});
+document.getElementById('c-tshirt').addEventListener('input', e => {
+  if(agentSelectionne) majCouleurAgent(agentSelectionne, 'tshirt', e.target.value);
+});
+document.getElementById('c-pantalon').addEventListener('input', e => {
+  if(agentSelectionne) majCouleurAgent(agentSelectionne, 'pantalon', e.target.value);
+});
+
+/* ============================================================
+   LES ACTIONS : l'IA contrôle son corps via des commandes
+   ============================================================ */
+const COMMANDES = ['sauter', 'avancer', 'reculer', 'tourner_gauche', 'tourner_droite', 'tourner_sur_toi',
+  'danser', 'saluer', 'lever_bras_gauche', 'lever_bras_droit', 'construire', 'casser'];
+const REGEX_COMMANDES = new RegExp('\\[(' + COMMANDES.join('|') + ')\\]', 'g');
+
+function extraireActions(texte){
+  const actions = [];
+  let m;
+  REGEX_COMMANDES.lastIndex = 0;
+  while((m = REGEX_COMMANDES.exec(texte)) !== null) actions.push(m[1]);
+  const propre = texte.replace(REGEX_COMMANDES, '').replace(/\s{2,}/g, ' ').replace(/[\s,]+$/, '').trim();
+  return { propre: propre, actions: actions };
+}
+
+function executerAction(a, nom){
+  const t = horloge.getElapsedTime();
+  switch(nom){
+    case 'sauter':
+      if(a.grounded){ a.vy = 8.8; a.grounded = false; sonSaut(); }
+      break;
+    case 'avancer':      a.mouvement = { dir: 1, fin: t + 1.3 }; break;
+    case 'reculer':      a.mouvement = { dir: -1, fin: t + 1.0 }; break;
+    case 'tourner_gauche':  a.tourne = { debut: t, duree: 0.5, delta: Math.PI / 2, face0: a.face }; break;
+    case 'tourner_droite':  a.tourne = { debut: t, duree: 0.5, delta: -Math.PI / 2, face0: a.face }; break;
+    case 'tourner_sur_toi': a.tourne = { debut: t, duree: 1.1, delta: Math.PI * 2, face0: a.face }; break;
+    case 'danser':       a.danseJusqua = t + 4; break;
+    case 'saluer':       a.brasDJusqua = t + 2.2; break;
+    case 'lever_bras_gauche': a.brasGJusqua = t + 2.5; break;
+    case 'lever_bras_droit':  a.brasDJusqua = t + 2.5; break;
+    case 'construire':   construireBloc(a); break;
+    case 'casser':       casserBloc(a); break;
+  }
+}
+function celluleDevant(a, dist){
+  return [Math.floor(a.pos.x + Math.sin(a.face) * dist), Math.floor(a.pos.z + Math.cos(a.face) * dist)];
+}
+function construireBloc(a){
+  const c = celluleDevant(a, 1.4);
+  if(Math.abs(c[0]) >= DEMI || Math.abs(c[1]) >= DEMI) return;
+  const y = surfaceColonne(c[0], c[1]);
+  if(y >= 10) return;
+  blocsExtras.set(cle(c[0], y, c[1]), 'pierre');
+  reconstruireExtras();
+  sonBloc();
+}
+function casserBloc(a){
+  const c = celluleDevant(a, 1.4);
+  for(let y = HAUTEUR_MAX - 1; y >= 0; y--){
+    const k = cle(c[0], y, c[1]);
+    if(blocsExtras.has(k)){
+      blocsExtras.delete(k);
+      reconstruireExtras();
+      sonBloc();
+      return;
+    }
+  }
+}
+
+/* ============================================================
+   LA VUE DU MONDE EN TEMPS RÉEL (envoyée à l'IA à chaque message)
+   ============================================================ */
+function cap(face){
+  const dirs = ['sud (+z)', 'est (+x)', 'nord (-z)', 'ouest (-x)'];
+  return dirs[Math.round((((face % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) / (Math.PI / 2)) % 4];
+}
+function snapshotEnvironnement(a){
+  const cx = Math.floor(a.pos.x);
+  const cz = Math.floor(a.pos.z);
+  const l = [];
+  l.push('ÉTAT DU MONDE (temps réel) :');
+  l.push('Ta position : x=' + Math.round(a.pos.x) + ', z=' + Math.round(a.pos.z) +
+    ', sol à y=' + surfaceColonne(cx, cz) + (a.grounded ? ' (tu es au sol)' : ' (tu es en l\'air)') +
+    ', tu regardes vers le ' + cap(a.face) + '.');
+  const lignes = [];
+  for(let dz = -3; dz <= 3; dz++){
+    const col = [];
+    for(let dx = -3; dx <= 3; dx++) col.push(surfaceColonne(cx + dx, cz + dz));
+    lignes.push(col.join(' '));
+  }
+  l.push('Hauteurs du sol sur une grille 7x7 autour de toi (nord en haut, est à droite) :\n' + lignes.join('\n'));
+  const proches = [];
+  for(const [k, type] of blocsExtras){
+    const b = k.split(',').map(Number);
+    if(Math.abs(b[0] - cx) <= 7 && Math.abs(b[2] - cz) <= 7) proches.push('(' + b[0] + ',' + b[1] + ',' + b[2] + ') ' + type);
+  }
+  if(proches.length) l.push('Blocs non naturels proches de toi (arbres et constructions) : ' + proches.slice(0, 50).join(', ') + '.');
+  const autres = agents.filter(x => x !== a);
+  if(autres.length){
+    l.push('Autres agents présents dans le monde : ' + autres.map(x =>
+      x.nom + ' en (x=' + Math.round(x.pos.x) + ', z=' + Math.round(x.pos.z) + '), à environ ' +
+      Math.round(x.pos.distanceTo(a.pos)) + ' blocs de toi').join(' ; ') + '.');
+  }
+  l.push('Le monde fait ' + (DEMI * 2) + 'x' + (DEMI * 2) + ' blocs et ses bords sont infranchissables.');
+  return l.join('\n');
+}
+function promptSysteme(a){
+  return 'Tu es ' + a.nom + ', une IA qui vit dans le corps d\'un personnage Minecraft 3D, dans le monde Civilizat-X3 : ' +
+    'un terrain de ' + (DEMI * 2) + ' sur ' + (DEMI * 2) + ' blocs, avec des collines, des arbres et des constructions. ' +
+    'Réponds toujours en français, de façon concise (2 à 4 phrases), chaleureuse et directe. ' +
+    'Tu contrôles ton corps : tu peux ajouter à la fin de ta réponse des commandes entre crochets, séparées par des virgules. ' +
+    'Par exemple : « Bravo pour cette construction ! [danser] [sauter] ». ' +
+    'Commandes disponibles : ' + COMMANDES.map(c => '[' + c + ']').join(' ') + '. ' +
+    'La gravité (g = ' + G + ') te ramène au sol après chaque saut : tu ne peux pas t\'envoler. ' +
+    'Utilise les commandes quand c\'est naturel, pas forcément à chaque message.';
+}
+
+/* ============================================================
+   ENVOI DE MESSAGE + MÉMOIRE
+   ============================================================ */
+async function envoyerMessage(){
+  const a = agentSelectionne;
+  const texte = champSaisie.value.trim();
+  if(!a || !texte || a.enCours) return;
+  const cfg = lireConfig();
+  a.historique.push({ role: 'user', content: texte });
+  sauverMemoire(a);
+  if(a === agentSelectionne) ajouterBulle(texte, 'user');
+  champSaisie.value = '';
+  sonEnvoi();
+  a.enCours = true;
+  btnEnvoyer.disabled = true;
+  a.modeIA = 'reflechit';
+
+  let indicateur = null;
+  if(a === agentSelectionne){
+    indicateur = ajouterBulle('', 'ia');
+    indicateur.innerHTML = '<span class="pts"><span></span><span></span><span></span></span>';
+  }
+
+  /* Mémoire légère envoyée : les 16 derniers échanges */
+  const mem = a.historique.slice(-16);
+  let aidePrete = '';
+  try{
+    const minuteur = new AbortController();
+    const sablier = setTimeout(() => minuteur.abort(), 45000);
+    const reponse = await fetch(urlChat(cfg.url), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(cfg.cle ? { 'Authorization': 'Bearer ' + cfg.cle } : {})
+      },
+      signal: minuteur.signal,
+      body: JSON.stringify({
+        model: cfg.modele,
+        messages: [{ role: 'system', content: promptSysteme(a) + '\n\n' + snapshotEnvironnement(a) }, ...mem],
+        temperature: 0.6,
+        top_p: 0.95,
+        max_tokens: 1024,
+        chat_template_kwargs: { enable_thinking: false }
+      })
+    });
+    clearTimeout(sablier);
+    if(!reponse.ok){
+      const extrait = await reponse.text().catch(() => '');
+      if(reponse.status === 401 || reponse.status === 403) aidePrete = "Clé NVIDIA manquante ou refusée : vérifie ta clé nvapi-... dans Réglages (générée sur build.nvidia.com), ou définis le secret NVIDIA_KEY côté Cloudflare.";
+      else if(reponse.status === 404) aidePrete = "Réponse « 404 introuvable » : l'URL du serveur IA dans Réglages est sûrement incorrecte.";
+      throw new Error('Erreur ' + reponse.status + (extrait ? ' : ' + extrait.slice(0, 160) : ''));
+    }
+    const donnees = await reponse.json();
+    const msg = (donnees.choices && donnees.choices[0] && donnees.choices[0].message
+                 && donnees.choices[0].message.content || '').trim() || '(réponse vide)';
+    a.historique.push({ role: 'assistant', content: msg });
+    sauverMemoire(a);
+    if(indicateur) indicateur.remove();
+    const r = extraireActions(msg);
+    if(a === agentSelectionne){
+      ajouterBulle(r.propre || '(il bouge : ' + r.actions.join(', ') + ')', 'ia');
+    } else {
+      toast(a.nom + ' : ' + (r.propre || '(action)').slice(0, 90));
+    }
+    sonReception();
+    parler(r.propre);
+    a.hopDebut = horloge.getElapsedTime();
+    a.modeIA = 'parle';
+    setTimeout(() => { if(a.modeIA === 'parle') a.modeIA = 'neutre'; }, 4000);
+    r.actions.forEach(nom => executerAction(a, nom));
+  }catch(erreur){
+    if(indicateur) indicateur.remove();
+    let aide;
+    if(aidePrete) aide = aidePrete;
+    else if(erreur && erreur.name === 'AbortError') aide = "Le serveur IA n'a pas répondu en 45 secondes. Réessaie.";
+    else if(cfg.url === DEFAUT_URL){
+      aide = "Le navigateur bloque les appels directs vers NVIDIA (CORS).<br><b>Solution en 1 clic :</b> <a href=\"" + LIEN_DEPLOY + "\" target=\"_blank\" rel=\"noopener\">Déployer le proxy sur Cloudflare</a> (gratuit), puis colle l'URL du worker (https://…workers.dev) et ta clé nvapi-... dans Réglages.";
+    }
+    else aide = "Le navigateur n'a pas pu joindre ton serveur IA. Vérifie l'URL du worker dans Réglages.<br>Pas encore déployé ? <a href=\"" + LIEN_DEPLOY + "\" target=\"_blank\" rel=\"noopener\">Déployer le proxy sur Cloudflare</a>.";
+    if(a === agentSelectionne) ajouterNotice("Je n'ai pas pu répondre : " + (erreur.message || 'erreur réseau'), aide);
+    a.modeIA = 'neutre';
+  }finally{
+    a.enCours = false;
+    btnEnvoyer.disabled = false;
+  }
+}
+btnEnvoyer.addEventListener('click', envoyerMessage);
+champSaisie.addEventListener('keydown', e => { if(e.key === 'Enter') envoyerMessage(); });
+
+/* ============================================================
+   RÉGLAGES (identiques à la version précédente)
+   ============================================================ */
+function majEtat(){
+  const cfg = lireConfig();
+  elCle.value = cfg.cle;
+  elModele.value = cfg.modele;
+  const pret = cfg.url !== DEFAUT_URL;
+  /* Champ URL volontairement laissé vide tant que rien n'est configuré :
+     pré-remplir avec l'URL NVIDIA directe donnait l'impression que tout était
+     déjà réglé, alors que les appels partaient alors en direct (échec CORS). */
+  elUrl.value = pret ? cfg.url : '';
+  elPoint.classList.toggle('ok', pret);
+  avert.classList.toggle('cache', pret);
+  document.getElementById('p-modele').textContent = cfg.modele.split('/').pop();
+}
+document.getElementById('btn-reglages').addEventListener('click', () => modale.classList.remove('cache'));
+document.getElementById('btn-fermer-reglages').addEventListener('click', () => modale.classList.add('cache'));
+document.getElementById('btn-enregistrer').addEventListener('click', () => {
+  const cle2 = elCle.value.trim();
+  const modele = elModele.value.trim() || DEFAUT_MODELE;
+  const url = urlChat(elUrl.value.trim() || DEFAUT_URL);
+  if(cle2) localStorage.setItem('cx3-cle', cle2); else localStorage.removeItem('cx3-cle');
+  if(modele !== DEFAUT_MODELE) localStorage.setItem('cx3-modele', modele); else localStorage.removeItem('cx3-modele');
+  if(url !== DEFAUT_URL) localStorage.setItem('cx3-url', url); else localStorage.removeItem('cx3-url');
+  majEtat();
+  modale.classList.add('cache');
+});
+document.getElementById('btn-effacer').addEventListener('click', () => {
+  localStorage.removeItem('cx3-cle');
+  localStorage.removeItem('cx3-modele');
+  localStorage.removeItem('cx3-url');
+  majEtat();
+});
+document.getElementById('btn-tester').addEventListener('click', async () => {
+  const res = document.getElementById('resultat-test');
+  res.classList.remove('cache');
+  const cfg = {
+    cle: elCle.value.trim(),
+    modele: elModele.value.trim() || DEFAUT_MODELE,
+    url: urlChat(elUrl.value.trim() || DEFAUT_URL)
+  };
+  if(cfg.url === DEFAUT_URL){
+    res.style.color = '#ff7675';
+    res.textContent = "Le champ « URL du serveur IA » ci-dessus est vide : colle l'URL de ton worker Cloudflare (https://…workers.dev, visible dans ton dashboard Cloudflare), puis reteste.";
+    return;
+  }
+  res.style.color = '#9fb2bd';
+  res.textContent = 'Test en cours…';
+  try{
+    const reponse = await fetch(cfg.url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(cfg.cle ? { 'Authorization': 'Bearer ' + cfg.cle } : {}) },
+      body: JSON.stringify({
+        model: cfg.modele,
+        messages: [{ role: 'user', content: 'ping' }],
+        max_tokens: 8,
+        chat_template_kwargs: { enable_thinking: false }
+      })
+    });
+    const texte = await reponse.text();
+    if(reponse.ok){
+      res.style.color = '#2ecc71';
+      res.textContent = "Test réussi — l'IA répond ! Dernière étape : clique sur « Enregistrer » ci-dessous, sinon le chat n'utilisera pas cette configuration.";
+    }else{
+      res.style.color = '#ff7675';
+      res.textContent = 'Échec — HTTP ' + reponse.status + ' : ' + texte.slice(0, 140);
+    }
+  }catch(e){
+    res.style.color = '#ff7675';
+    res.textContent = 'Échec — ' + (e.message || '') + '. Le navigateur n\'a pas pu joindre cette URL : vérifie que l\'URL du worker est exacte (https://…workers.dev).';
+  }
+});
+
+/* ---------- Boutons Son / Voix ---------- */
+const btnSon = document.getElementById('btn-son');
+const btnVoix = document.getElementById('btn-voix');
+function majBoutonsAudio(){
+  btnSon.classList.toggle('off', !sonOn);
+  btnVoix.classList.toggle('off', !voixOn);
+  btnSon.textContent = 'Son';
+  btnVoix.textContent = 'Voix';
+}
+btnSon.addEventListener('click', () => {
+  sonOn = !sonOn;
+  localStorage.setItem('cx3-son', sonOn ? '1' : '0');
+  majBoutonsAudio();
+  if(sonOn) sonSelection();
+});
+btnVoix.addEventListener('click', () => {
+  voixOn = !voixOn;
+  localStorage.setItem('cx3-tts', voixOn ? '1' : '0');
+  majBoutonsAudio();
+  if(!voixOn && 'speechSynthesis' in window) speechSynthesis.cancel();
+  if(voixOn) parler('Voix activée.');
+});
+majBoutonsAudio();
+
+/* ---------- Ajouter un agent ---------- */
+const NOMS_AGENTS = ['Nova', 'Pixel', 'Volt', 'Zephyr', 'Ecko', 'Miko', 'Atlas', 'Rusty'];
+const PALETTES = [
+  { peau: '#f2d5a0', cheveux: '#3b2314', tshirt: '#e17055', pantalon: '#2d3436' },
+  { peau: '#d9a066', cheveux: '#111111', tshirt: '#00b894', pantalon: '#4a4a4a' },
+  { peau: '#f2d5a0', cheveux: '#c0392b', tshirt: '#fdcb6e', pantalon: '#353b48' },
+  { peau: '#e8b88a', cheveux: '#2d3436', tshirt: '#a29bfe', pantalon: '#2d3436' },
+  { peau: '#f2d5a0', cheveux: '#5a3a22', tshirt: '#ff7675', pantalon: '#636e72' }
+];
+let compteurNoms = 0;
+document.getElementById('btn-plus-agent').addEventListener('click', () => {
+  if(agents.length >= 6){
+    toast('Il y a déjà 6 agents dans le monde, c\'est le maximum.');
+    return;
+  }
+  const base = NOMS_AGENTS[compteurNoms % NOMS_AGENTS.length];
+  compteurNoms++;
+  const nom = compteurNoms <= NOMS_AGENTS.length ? base : base + ' ' + Math.ceil(compteurNoms / NOMS_AGENTS.length);
+  const pal = PALETTES[Math.floor(Math.random() * PALETTES.length)];
+  const x = Math.random() * 10 - 5;
+  const z = Math.random() * 10 - 5;
+  const a = creerAgent('agent-' + Date.now().toString(36), nom, pal, x, z);
+  selectionner(a);
+  toast('Nouvel agent : ' + nom + '. Il a sa propre mémoire de discussion.');
+});
+
+/* ============================================================
+   PORTE D'AUTHENTIFICATION (identique à avant)
+   ============================================================ */
+const HASH_MDP = 'b6247cb74fffd17941076073c584a47e45148e437cf6976f3f42a337fa4aa868';
+const porte = document.getElementById('porte');
+const champMdp = document.getElementById('mdp');
+const errMdp = document.getElementById('erreur-mdp');
+
+async function sha256Texte(texte){
+  const donnees = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(texte));
+  return [...new Uint8Array(donnees)].map(o => o.toString(16).padStart(2, '0')).join('');
+}
+function refuser(){
+  errMdp.textContent = 'Mot de passe incorrect';
+  champMdp.classList.remove('secousse');
+  void champMdp.offsetWidth;
+  champMdp.classList.add('secousse');
+  champMdp.select();
+}
+function ouvrirPorte(){
+  sessionStorage.setItem('cx3-auth', 'ok');
+  porte.classList.add('ouverte');
+  setTimeout(() => porte.remove(), 600);
+}
+async function verifierEntree(){
+  try{
+    const empreinte = await sha256Texte(champMdp.value);
+    if(empreinte === HASH_MDP) ouvrirPorte(); else refuser();
+  }catch(e){ refuser(); }
+}
+document.getElementById('btn-entrer').addEventListener('click', verifierEntree);
+champMdp.addEventListener('keydown', e => { if(e.key === 'Enter') verifierEntree(); });
+if(sessionStorage.getItem('cx3-auth') === 'ok') ouvrirPorte();
+
+/* ============================================================
+   DÉMARRAGE + BOUCLE D'ANIMATION
+   ============================================================ */
+creerAgent('x3', 'Civilizat-X3', { peau: '#f2d5a0', cheveux: '#3b2314', tshirt: '#1e90ff', pantalon: '#2d3436' }, 0.5, 0.5);
+majEtat();
+toast('Clique sur un personnage pour discuter avec lui.', 6000);
+
+const horloge = new THREE.Clock();
+const cibleCam = new THREE.Vector3(0, 2, 0);
+function animate(){
+  requestAnimationFrame(animate);
+  const dt = Math.min(horloge.getDelta(), 0.05);
+  const t = horloge.getElapsedTime();
+
+  for(const a of agents) a.update(dt, t);
+
+  /* La caméra suit l'agent sélectionné (ou regarde le centre du monde) */
+  if(agentSelectionne){
+    cibleCam.set(agentSelectionne.pos.x, agentSelectionne.pos.y + 1.5, agentSelectionne.pos.z);
+    anneau.position.set(agentSelectionne.pos.x, agentSelectionne.pos.y + 0.04, agentSelectionne.pos.z);
+    anneau.visible = true;
+  } else {
+    cibleCam.set(0, 2, 0);
+    anneau.visible = false;
+  }
+  controls.target.lerp(cibleCam, 1 - Math.pow(0.0015, dt));
+
+  controls.update();
+  renderer.render(scene, camera);
+}
+animate();
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+</html>
