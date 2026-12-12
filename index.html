@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Personnage Minecraft</title>
+<title>Civilizat-X3</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='2' width='28' height='28' fill='%232ecc71' stroke='%23111' stroke-width='4'/%3E%3Crect x='9' y='12' width='5' height='6' fill='%23111'/%3E%3Crect x='18' y='12' width='5' height='6' fill='%23111'/%3E%3Crect x='12' y='22' width='8' height='4' fill='%23111'/%3E%3C/svg%3E">
 <style>
   /* ===== COULEURS CSS - c'est ici que tu changes la texture ===== */
   :root{
@@ -16,31 +17,173 @@
     --chaussure: #111111;
     --oeil: #111111;
     --bouche: #8d5a2b;
+    --vert: #2ecc71;
+    --rouge: #ff7675;
   }
 
   body{margin:0;overflow:hidden;background:#87ceeb;font-family:sans-serif}
   canvas{display:block}
+
+  /* ===== PORTE D'AUTHENTIFICATION ===== */
+  #porte{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;
+    background:#14181d;transition:opacity .5s}
+  #porte.ouverte{opacity:0;pointer-events:none}
+  .carte{width:min(360px,86vw);background:#1f2933;border:4px solid #000;
+    box-shadow:0 0 0 3px #3d4852 inset, 0 15px 40px rgba(0,0,0,0.6);
+    padding:28px 24px;text-align:center;border-radius:4px}
+  .logo{font-family:monospace;font-size:22px;font-weight:800;letter-spacing:3px;
+    color:var(--vert);text-shadow:2px 2px 0 #000;margin-bottom:6px}
+  .carte .sous{color:#9fb2bd;font-size:13px;margin:0 0 18px}
+  #mdp{width:100%;box-sizing:border-box;padding:12px;background:#111;border:0;
+    box-shadow:inset 0 0 0 2px #3d4852;color:#fff;font-size:15px;text-align:center;
+    border-radius:2px;outline:none}
+  #mdp:focus{box-shadow:inset 0 0 0 2px var(--vert)}
+  #btn-entrer{margin-top:14px;width:100%;padding:12px;font-size:15px;font-weight:800;
+    letter-spacing:2px;background:var(--vert);color:#06220f;border:3px solid #000;
+    box-shadow:0 4px 0 #062b16;cursor:pointer;border-radius:2px}
+  #btn-entrer:active{transform:translateY(3px);box-shadow:0 1px 0 #062b16}
+  #erreur-mdp{color:var(--rouge);font-size:13px;min-height:18px;margin:12px 0 0}
+  .secousse{animation:secousse .4s}
+  @keyframes secousse{
+    0%,100%{transform:translateX(0)}20%{transform:translateX(-9px)}
+    40%{transform:translateX(9px)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)}}
+
+  /* ===== PANNEAU DE DISCUSSION IA ===== */
+  #ia{position:fixed;top:12px;right:12px;bottom:70px;width:330px;z-index:40;
+    display:flex;flex-direction:column;background:rgba(31,41,51,0.96);
+    border:4px solid #000;box-shadow:0 0 0 3px #3d4852 inset, 0 12px 35px rgba(0,0,0,0.45);
+    border-radius:4px;color:#dfe6e9}
+  #ia.masque{display:none}
+  .entete{display:flex;justify-content:space-between;align-items:center;
+    padding:10px 12px;background:#111;border-bottom:3px solid #000}
+  .entete .titre{font-family:monospace;font-weight:800;font-size:13px;
+    letter-spacing:2px;color:var(--vert)}
+  .sous-titre{font-size:11px;color:#9fb2bd;display:flex;align-items:center;gap:6px;margin-top:2px}
+  #point-etat{width:8px;height:8px;background:var(--rouge);display:inline-block;border:1px solid #000;border-radius:0}
+  #point-etat.ok{background:var(--vert)}
+  .mini-btn{background:#3d4852;color:#fff;border:2px solid #000;font-size:11px;
+    padding:5px 8px;cursor:pointer;border-radius:2px}
+  .mini-btn:hover{background:#4a5a66}
+  .avert{background:#4d3a00;color:#ffd479;font-size:12px;padding:8px 12px;border-bottom:2px solid #000}
+  .avert.cache{display:none}
+  #messages{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
+  .bulle{max-width:86%;padding:8px 11px;font-size:13px;line-height:1.45;
+    border:2px solid #000;border-radius:4px;white-space:pre-wrap;word-wrap:break-word}
+  .bulle-ia{align-self:flex-start;background:#2b3640;color:#dfe6e9}
+  .bulle-user{align-self:flex-end;background:var(--tshirt);color:#fff}
+  .bulle-err{align-self:stretch;background:#3a1d1d;color:#ffb4a8;font-size:12px}
+  .pts{display:inline-flex;gap:4px;align-items:flex-end;height:12px}
+  .pts span{width:5px;height:5px;background:#9fb2bd;animation:saut-dot 1s infinite}
+  .pts span:nth-child(2){animation-delay:.15s}
+  .pts span:nth-child(3){animation-delay:.3s}
+  @keyframes saut-dot{0%,100%{transform:translateY(0);opacity:.5}50%{transform:translateY(-5px);opacity:1}}
+  .saisie{display:flex;gap:8px;padding:10px;background:#111;border-top:3px solid #000}
+  #saisie{flex:1;padding:10px;background:#1b2229;border:2px solid #3d4852;color:#fff;
+    font-size:13px;border-radius:2px;outline:none;min-width:0}
+  #saisie:focus{border-color:var(--vert)}
+  #btn-envoyer{padding:10px 12px;background:var(--vert);color:#06220f;font-weight:800;
+    border:2px solid #000;cursor:pointer;border-radius:2px}
+  #btn-envoyer:disabled{background:#3d4852;color:#8895a0;cursor:not-allowed}
+
+  /* ===== MODALE RÉGLAGES ===== */
+  #reglages{position:fixed;inset:0;z-index:120;display:flex;align-items:center;
+    justify-content:center;background:rgba(0,0,0,0.6)}
+  #reglages.cache{display:none}
+  .carte-reglages{width:min(430px,88vw);background:#1f2933;border:4px solid #000;
+    box-shadow:0 0 0 3px #3d4852 inset;padding:20px;border-radius:4px;
+    max-height:86vh;overflow:auto;color:#dfe6e9;box-sizing:border-box}
+  .carte-reglages h2{margin:0 0 14px;font-size:16px;letter-spacing:1px;
+    color:var(--vert);font-family:monospace}
+  .carte-reglages label{display:block;font-size:12px;color:#9fb2bd;margin:10px 0 4px}
+  .carte-reglages input{width:100%;box-sizing:border-box;padding:10px;background:#111;
+    border:2px solid #3d4852;color:#fff;font-size:13px;border-radius:2px;outline:none}
+  .carte-reglages input:focus{border-color:var(--vert)}
+  .note{font-size:11px;color:#8fa0ab;line-height:1.5;margin:12px 0 0;
+    background:#141a20;padding:9px;border-left:3px solid var(--vert)}
+  .rang-btns{display:flex;gap:8px;margin-top:14px}
+  .rang-btns button{flex:1;padding:10px;font-weight:700;font-size:12px;
+    border:2px solid #000;cursor:pointer;border-radius:2px}
+  .rang-btns .vert{background:var(--vert);color:#06220f}
+  .rang-btns button:not(.vert){background:#3d4852;color:#fff}
 
   /* Petits boutons CSS en bas pour changer les vêtements */
   #vetements{
     position:fixed;bottom:12px;left:50%;transform:translateX(-50%);
     display:flex;gap:8px;background:rgba(255,255,255,0.95);
     padding:10px 12px;border-radius:14px;box-shadow:0 5px 20px rgba(0,0,0,0.3);
-    align-items:center;font-size:13px;
+    align-items:center;font-size:13px;flex-wrap:wrap;justify-content:center;
+    max-width:94vw;z-index:30;
   }
   #vetements label{display:flex;align-items:center;gap:5px}
   #vetements input{width:32px;height:32px;border:0;padding:0;background:none;cursor:pointer}
   #vetements button{padding:8px 10px;border:0;border-radius:8px;background:#111;color:white;cursor:pointer}
+
+  @media (max-width:600px){
+    #ia{left:12px;width:auto;bottom:78px}
+  }
 </style>
 </head>
 <body>
 
+<!-- ================= PORTE D'AUTHENTIFICATION ================= -->
+<div id="porte">
+  <div class="carte">
+    <div class="logo">CIVILIZAT-X3</div>
+    <p class="sous">Zone protégée — entre le mot de passe pour accéder au site</p>
+    <input id="mdp" type="password" placeholder="Mot de passe" autocomplete="off">
+    <button id="btn-entrer">ENTRER</button>
+    <p id="erreur-mdp"></p>
+  </div>
+</div>
+
+<!-- ================= PANNEAU DE DISCUSSION IA ================= -->
+<div id="ia">
+  <div class="entete">
+    <div>
+      <div class="titre">CIVILIZAT-X3</div>
+      <div class="sous-titre"><span id="point-etat"></span> Nemotron 3 Ultra (NVIDIA)</div>
+    </div>
+    <button id="btn-reglages" class="mini-btn">Réglages</button>
+  </div>
+  <div id="avert-cle" class="avert">Configure la clé API dans Réglages pour activer l'IA.</div>
+  <div id="messages"></div>
+  <div class="saisie">
+    <input id="saisie" type="text" placeholder="Écris à ton personnage...">
+    <button id="btn-envoyer">Envoyer</button>
+  </div>
+</div>
+
+<!-- ================= MODALE RÉGLAGES ================= -->
+<div id="reglages" class="cache">
+  <div class="carte-reglages">
+    <h2>Réglages IA</h2>
+    <label>Clé API NVIDIA (nvapi-...) — optionnelle si le worker la garde pour toi</label>
+    <input id="chp-cle" type="password" placeholder="nvapi-..." autocomplete="off">
+    <label>Modèle</label>
+    <input id="chp-modele" type="text" placeholder="nvidia/nemotron-3-ultra-550b-a55b">
+    <label>URL du serveur IA</label>
+    <input id="chp-url" type="text" placeholder="https://integrate.api.nvidia.com/v1/chat/completions">
+    <p class="note">Le navigateur bloque les appels directs vers NVIDIA (CORS). Pour que l'IA
+    fonctionne, déploie le petit proxy gratuit fourni dans le fichier worker.js du dépôt GitHub
+    (Cloudflare Workers, 5 minutes), puis colle ici l'URL de ton worker, par ex.
+    https://civilizat-ia.ton-compte.workers.dev — les étapes sont en commentaire dans worker.js.
+    Ta clé reste uniquement dans ce navigateur (localStorage), elle n'est jamais publiée sur GitHub.</p>
+    <div class="rang-btns">
+      <button id="btn-enregistrer" class="vert">Enregistrer</button>
+      <button id="btn-effacer">Effacer</button>
+      <button id="btn-fermer-reglages">Fermer</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= BARRE VÊTEMENTS ================= -->
 <div id="vetements">
   <label>Peau <input type="color" id="c-peau" value="#f2d5a0"></label>
   <label>Cheveux <input type="color" id="c-cheveu" value="#3b2314"></label>
   <label>T-shirt <input type="color" id="c-tshirt" value="#1e90ff"></label>
   <label>Pantalon <input type="color" id="c-pantalon" value="#2d3436"></label>
   <button id="btn-tourner">Tourner</button>
+  <button id="btn-ia">IA</button>
 </div>
 
 <script type="importmap">
@@ -55,6 +198,10 @@
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+/* ===== ÉTAT DE L'IA (partagé avec l'animation du personnage) ===== */
+let modeIA = 'neutre';   /* 'neutre' | 'reflechit' | 'parle' */
+let hopDebut = -10;      /* début du petit saut de joie (temps de l'horloge) */
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x87ceeb);
@@ -196,6 +343,183 @@ document.getElementById('c-cheveu').addEventListener('input', e => majCouleur('-
 document.getElementById('c-tshirt').addEventListener('input', e => majCouleur('--tshirt', e.target.value));
 document.getElementById('c-pantalon').addEventListener('input', e => majCouleur('--pantalon', e.target.value));
 
+/* ===== PORTE D'AUTHENTIFICATION =====
+   Le mot de passe n'est pas en clair : on compare son empreinte SHA-256.
+   Pour changer le mot de passe : remplace HASH_MDP par le SHA-256 du
+   nouveau mot de passe (echo -n "motdepasse" | sha256sum). */
+const HASH_MDP = 'b6247cb74fffd17941076073c584a47e45148e437cf6976f3f42a337fa4aa868';
+const porte = document.getElementById('porte');
+const champMdp = document.getElementById('mdp');
+const errMdp = document.getElementById('erreur-mdp');
+
+async function sha256Texte(texte){
+  const donnees = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(texte));
+  return [...new Uint8Array(donnees)].map(o => o.toString(16).padStart(2, '0')).join('');
+}
+
+function refuser(){
+  errMdp.textContent = 'Mot de passe incorrect';
+  champMdp.classList.remove('secousse');
+  void champMdp.offsetWidth; /* relance l'animation */
+  champMdp.classList.add('secousse');
+  champMdp.select();
+}
+function ouvrirPorte(){
+  sessionStorage.setItem('cx3-auth', 'ok');
+  porte.classList.add('ouverte');
+  setTimeout(() => porte.remove(), 600);
+}
+async function verifierEntree(){
+  try{
+    const empreinte = await sha256Texte(champMdp.value);
+    if(empreinte === HASH_MDP) ouvrirPorte(); else refuser();
+  }catch(e){ refuser(); }
+}
+document.getElementById('btn-entrer').addEventListener('click', verifierEntree);
+champMdp.addEventListener('keydown', e => { if(e.key === 'Enter') verifierEntree(); });
+if(sessionStorage.getItem('cx3-auth') === 'ok') ouvrirPorte();
+
+/* ===== IA DANS LE CORPS DU PERSONNAGE (NVIDIA NIM) ===== */
+const SYSTEME_IA = "Tu es Civilizat-X3, une IA qui vit dans le corps du personnage Minecraft 3D exposé sur ce site vitrine, debout sur son podium. Ses couleurs sont personnalisables. Réponds toujours en français, de façon concise (2 à 4 phrases), chaleureuse et directe.";
+
+const DEFAUT_URL = 'https://integrate.api.nvidia.com/v1/chat/completions';
+const DEFAUT_MODELE = 'nvidia/nemotron-3-ultra-550b-a55b';
+
+const elCle = document.getElementById('chp-cle');
+const elModele = document.getElementById('chp-modele');
+const elUrl = document.getElementById('chp-url');
+const elPoint = document.getElementById('point-etat');
+const avert = document.getElementById('avert-cle');
+const zoneMessages = document.getElementById('messages');
+const champSaisie = document.getElementById('saisie');
+const btnEnvoyer = document.getElementById('btn-envoyer');
+const modale = document.getElementById('reglages');
+
+let conversation = [{ role: 'system', content: SYSTEME_IA }];
+let enCours = false;
+
+function lireConfig(){
+  return {
+    cle: localStorage.getItem('cx3-cle') || '',
+    modele: localStorage.getItem('cx3-modele') || DEFAUT_MODELE,
+    url: localStorage.getItem('cx3-url') || DEFAUT_URL
+  };
+}
+function majEtat(){
+  const cfg = lireConfig();
+  elCle.value = cfg.cle;
+  elModele.value = cfg.modele;
+  elUrl.value = cfg.url;
+  const pret = cfg.cle !== '' || cfg.url !== DEFAUT_URL;
+  elPoint.classList.toggle('ok', pret);
+  avert.classList.toggle('cache', pret);
+}
+function ajouterBulle(texte, type){
+  const div = document.createElement('div');
+  div.className = 'bulle bulle-' + type;
+  div.textContent = texte;
+  zoneMessages.appendChild(div);
+  zoneMessages.scrollTop = zoneMessages.scrollHeight;
+  return div;
+}
+function messageIA(texte){
+  conversation.push({ role: 'assistant', content: texte });
+  ajouterBulle(texte, 'ia');
+}
+function accueil(){
+  const cfg = lireConfig();
+  messageIA(cfg.cle === '' && cfg.url === DEFAUT_URL
+    ? "Bienvenue ! Je suis l'IA qui habite ce personnage. Pour me donner vie, ouvre Réglages : tout y est expliqué pour me brancher sur NVIDIA Nemotron."
+    : "Salut ! Je suis Civilizat-X3, l'IA qui habite ce personnage. Pose-moi tes questions !");
+}
+
+async function envoyer(){
+  const texte = champSaisie.value.trim();
+  if(!texte || enCours) return;
+  const cfg = lireConfig();
+  conversation.push({ role: 'user', content: texte });
+  ajouterBulle(texte, 'user');
+  champSaisie.value = '';
+  enCours = true;
+  btnEnvoyer.disabled = true;
+  modeIA = 'reflechit'; /* le personnage lève les bras pendant la réflexion */
+
+  const indicateur = ajouterBulle('', 'ia');
+  indicateur.innerHTML = '<span class="pts"><span></span><span></span><span></span></span>';
+
+  /* On garde la mémoire légère : système + les 16 derniers messages */
+  if(conversation.length > 20) conversation = [conversation[0], ...conversation.slice(-16)];
+
+  try{
+    const reponse = await fetch(cfg.url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(cfg.cle ? { 'Authorization': 'Bearer ' + cfg.cle } : {})
+      },
+      body: JSON.stringify({
+        model: cfg.modele,
+        messages: conversation,
+        temperature: 0.6,
+        top_p: 0.95,
+        max_tokens: 1024,
+        chat_template_kwargs: { enable_thinking: false }
+      })
+    });
+    if(!reponse.ok){
+      const extrait = await reponse.text().catch(() => '');
+      throw new Error('Erreur ' + reponse.status + (extrait ? ' : ' + extrait.slice(0, 200) : ''));
+    }
+    const donnees = await reponse.json();
+    const msg = (donnees.choices && donnees.choices[0] && donnees.choices[0].message
+                 && donnees.choices[0].message.content || '').trim() || '(réponse vide)';
+    indicateur.remove();
+    conversation.push({ role: 'assistant', content: msg });
+    ajouterBulle(msg, 'ia');
+    hopDebut = horloge.getElapsedTime(); /* petit saut de joie */
+    modeIA = 'parle';
+    setTimeout(() => { if(modeIA === 'parle') modeIA = 'neutre'; }, 4000);
+  }catch(erreur){
+    indicateur.remove();
+    let aide = 'Vérifie ta connexion et les Réglages.';
+    if(cfg.url === DEFAUT_URL){
+      aide = "Le navigateur bloque les appels directs vers NVIDIA (CORS). Déploie le petit proxy Cloudflare fourni dans le fichier worker.js du dépôt GitHub, puis colle l'URL du worker dans Réglages.";
+    }
+    ajouterBulle("Je n'ai pas pu répondre. " + (erreur.message || '') + "\n" + aide, 'err');
+    modeIA = 'neutre';
+  }finally{
+    enCours = false;
+    btnEnvoyer.disabled = false;
+  }
+}
+
+btnEnvoyer.addEventListener('click', envoyer);
+champSaisie.addEventListener('keydown', e => { if(e.key === 'Enter') envoyer(); });
+document.getElementById('btn-reglages').addEventListener('click', () => modale.classList.remove('cache'));
+document.getElementById('btn-fermer-reglages').addEventListener('click', () => modale.classList.add('cache'));
+document.getElementById('btn-enregistrer').addEventListener('click', () => {
+  const cle = elCle.value.trim();
+  const modele = elModele.value.trim() || DEFAUT_MODELE;
+  const url = elUrl.value.trim() || DEFAUT_URL;
+  if(cle) localStorage.setItem('cx3-cle', cle); else localStorage.removeItem('cx3-cle');
+  if(modele !== DEFAUT_MODELE) localStorage.setItem('cx3-modele', modele); else localStorage.removeItem('cx3-modele');
+  if(url !== DEFAUT_URL) localStorage.setItem('cx3-url', url); else localStorage.removeItem('cx3-url');
+  majEtat();
+  modale.classList.add('cache');
+});
+document.getElementById('btn-effacer').addEventListener('click', () => {
+  localStorage.removeItem('cx3-cle');
+  localStorage.removeItem('cx3-modele');
+  localStorage.removeItem('cx3-url');
+  majEtat();
+});
+document.getElementById('btn-ia').addEventListener('click', () => {
+  document.getElementById('ia').classList.toggle('masque');
+});
+
+majEtat();
+accueil();
+
 // ===== ANIMATION =====
 let enTrainDeTourner = false;
 let angleTour = 0;
@@ -208,11 +532,26 @@ function animate(){
   requestAnimationFrame(animate);
   const t = horloge.getElapsedTime();
 
+  // Petit saut de joie quand l'IA vient de répondre
+  const phaseHop = (t - hopDebut) * 4;
+  const offsetHop = (phaseHop >= 0 && phaseHop <= Math.PI) ? Math.sin(phaseHop) * 0.5 : 0;
+
   // Petite respiration / idle Minecraft
-  personnage.position.y = 0.72 + Math.sin(t * 2) * 0.03;
-  if(tete) tete.rotation.y = Math.sin(t * 0.5) * 0.2;
-  if(brasG) brasG.rotation.x = Math.sin(t * 2) * 0.08;
-  if(brasD) brasD.rotation.x = -Math.sin(t * 2) * 0.08;
+  personnage.position.y = 0.72 + Math.sin(t * 2) * 0.03 + offsetHop;
+  if(tete){
+    tete.rotation.y = Math.sin(t * 0.5) * 0.2;
+    tete.rotation.x = (modeIA === 'parle') ? Math.sin(t * 6) * 0.12 : 0;
+  }
+
+  if(modeIA === 'reflechit'){
+    // Bras levés qui gigotent : le personnage réfléchit
+    if(brasG){ brasG.rotation.x = -2.7 + Math.sin(t * 8) * 0.12; brasG.rotation.z = 0.25; }
+    if(brasD){ brasD.rotation.x = -2.7 + Math.cos(t * 8) * 0.12; brasD.rotation.z = -0.25; }
+  }else{
+    const excite = (modeIA === 'parle') ? Math.sin(t * 10) * 0.15 : 0;
+    if(brasG){ brasG.rotation.x = Math.sin(t * 2) * 0.08 + excite; brasG.rotation.z = 0; }
+    if(brasD){ brasD.rotation.x = -Math.sin(t * 2) * 0.08 - excite; brasD.rotation.z = 0; }
+  }
 
   // Rotation du podium + personnage si bouton activé
   if(enTrainDeTourner){
